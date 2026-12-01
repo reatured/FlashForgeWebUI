@@ -257,6 +257,10 @@ export function updateTvocDisplay(status: PrinterStatus | null): void {
   filtrationSection?.classList.remove('hidden');
   tvocInfo?.classList.remove('hidden');
 
+  // The filtration buttons live in the Controls panel now; only show that row
+  // for printers that can actually switch modes.
+  $('filtration-controls-row')?.classList.toggle('hidden', !state.printerFeatures?.hasFiltration);
+
   const tvoc = status?.tvocLevel;
   setTextContent(
     'tvoc-status',

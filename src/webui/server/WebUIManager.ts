@@ -341,6 +341,48 @@ export class WebUIManager extends EventEmitter {
       };
       res.json(response);
     });
+
+    // Password change endpoint. When auth is enabled, require a valid session
+    // and the current password; changing it invalidates every existing token.
+    this.expressApp.post(
+      '/api/auth/password',
+      createLoginRateLimiter(),
+      (req: AuthenticatedRequest, res) => {
+        const config = this.configManager.getConfig();
+        const token = this.authManager.extractTokenFromHeader(req.headers.authorization);
+
+        if (
+          config.WebUIPasswordRequired &&
+          (!token || !this.authManager.validateToken(token).isValid)
+        ) {
+          res.status(401).json({ success: false, error: 'Authentication required' });
+          return;
+        }
+
+        const body = (req.body ?? {}) as {
+          currentPassword?: unknown;
+          newPassword?: unknown;
+        };
+
+        if (config.WebUIPasswordRequired && body.currentPassword !== config.WebUIPassword) {
+          res.status(401).json({ success: false, error: 'Current password is incorrect' });
+          return;
+        }
+
+        const newPassword = body.newPassword;
+        if (typeof newPassword !== 'string' || newPassword.length < 4 || newPassword.length > 128) {
+          res.status(400).json({ success: false, error: 'New password must be 4-128 characters' });
+          return;
+        }
+
+        this.configManager.updateConfig({
+          WebUIPassword: newPassword,
+          WebUIPasswordRequired: true,
+        });
+        this.authManager.clearAllSessions();
+        res.json({ success: true, message: 'Password updated. Please sign in again.' });
+      }
+    );
   }
 
   /**

@@ -20,6 +20,8 @@ interface VideoRTCElement extends HTMLElement {
 let videoRtcElement: VideoRTCElement | null = null;
 let showFpsOverlay = false;
 let streamRequestId = 0;
+let cameraPaused = false;
+let freezeFrame: HTMLImageElement | null = null;
 
 export function setupCameraEventHandlers(): void {
   const dialog = document.querySelector<HTMLDialogElement>('#camera-dialog');
@@ -39,6 +41,12 @@ export function setupCameraEventHandlers(): void {
     }
     // The dialog already fills the viewport when browser fullscreen is unavailable.
     void view.requestFullscreen?.().catch(() => {});
+  });
+
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('[data-camera-play-toggle]')) {
+      setCameraPaused(!cameraPaused);
+    }
   });
 
   document.addEventListener('fullscreenchange', () => {
@@ -61,6 +69,89 @@ export function setupCameraEventHandlers(): void {
   });
 }
 
+function updateCameraPlaybackButtons(): void {
+  document.querySelectorAll<HTMLElement>('[data-camera-play-toggle]').forEach((button) => {
+    button.textContent = cameraPaused ? 'Play' : 'Pause';
+    button.setAttribute('aria-label', cameraPaused ? 'Play camera' : 'Pause camera');
+  });
+}
+
+function setCameraPaused(paused: boolean): void {
+  if (!videoRtcElement) {
+    return;
+  }
+
+  const video = videoRtcElement.querySelector('video');
+  if (!video) {
+    return;
+  }
+
+  cameraPaused = paused;
+
+  if (paused) {
+    // MJPEG is a poster-frame stream, so freeze the last frame visibly.
+    // WebRTC/MSE keep their own last frame when paused.
+    if (video.poster && !video.srcObject) {
+      if (!freezeFrame) {
+        freezeFrame = document.createElement('img');
+        freezeFrame.className = 'camera-freeze-frame';
+        freezeFrame.alt = '';
+        freezeFrame.src = video.poster;
+        videoRtcElement.appendChild(freezeFrame);
+      }
+      video.style.visibility = 'hidden';
+    }
+    video.pause();
+  } else {
+    freezeFrame?.remove();
+    freezeFrame = null;
+    video.style.visibility = '';
+    void video.play().catch(() => {});
+  }
+
+  updateCameraPlaybackButtons();
+}
+
+function applyCameraAspect(width: number, height: number): void {
+  if (!width || !height) {
+    return;
+  }
+
+  const ratio = `${width} / ${height}`;
+  for (const id of ['camera-container', 'camera-dialog-stream']) {
+    document.getElementById(id)?.style.setProperty('--camera-aspect-ratio', ratio);
+  }
+}
+
+function attachCameraMediaListeners(element: HTMLElement): void {
+  const video = element.querySelector('video');
+  if (!video) {
+    return;
+  }
+
+  const applyFromVideo = (): void => applyCameraAspect(video.videoWidth, video.videoHeight);
+  video.addEventListener('loadedmetadata', applyFromVideo);
+
+  // MJPEG updates `poster` instead of emitting metadata. Read the first poster
+  // frame so the camera card matches the source aspect ratio.
+  const posterTimer = window.setInterval(() => {
+    if (video.videoWidth && video.videoHeight) {
+      applyFromVideo();
+      window.clearInterval(posterTimer);
+      return;
+    }
+    if (video.poster) {
+      const frame = new Image();
+      frame.onload = () => {
+        applyCameraAspect(frame.naturalWidth, frame.naturalHeight);
+        window.clearInterval(posterTimer);
+      };
+      frame.src = video.poster;
+    }
+  }, 1000);
+  window.setTimeout(() => window.clearInterval(posterTimer), 15000);
+}
+
 function updateFpsDisplay(): void {
   const overlay = $('camera-fps-overlay');
   if (!overlay) {
@@ -77,6 +168,10 @@ function updateFpsDisplay(): void {
 }
 
 function destroyVideoRtcPlayer(): void {
+  freezeFrame?.remove();
+  freezeFrame = null;
+  cameraPaused = false;
+
   if (videoRtcElement) {
     try {
       videoRtcElement.remove();
@@ -86,6 +181,8 @@ function destroyVideoRtcPlayer(): void {
       videoRtcElement = null;
     }
   }
+
+  updateCameraPlaybackButtons();
 }
 
 export function teardownCameraStreamElements(): void {
@@ -112,7 +209,7 @@ function createVideoRtcElement(wsUrl: string, mode: string): VideoRTCElement {
 
   element.style.width = '100%';
   element.style.height = '100%';
-  element.style.objectFit = 'cover';
+  element.style.objectFit = 'contain';
   element.style.display = 'block';
 
   return element;
@@ -161,6 +258,7 @@ export async function loadCameraStream(): Promise<void> {
     videoRtcElement = createVideoRtcElement(wsUrl, mode);
     const fullscreenStream = document.querySelector('#camera-dialog[open] #camera-dialog-stream');
     (fullscreenStream ?? cameraContainer).appendChild(videoRtcElement);
+    attachCameraMediaListeners(videoRtcElement);
 
     console.log(`[Camera] go2rtc stream started: ${config.wsUrl} (mode: ${mode})`);
     updateFpsDisplay();

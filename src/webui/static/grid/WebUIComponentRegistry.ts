@@ -105,7 +105,10 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       <div class="panel panel-camera" id="camera-panel">
         <div class="panel-header camera-panel-header">
           <span>Camera</span>
-          <button class="secondary-btn camera-expand" type="button" data-camera-expand aria-haspopup="dialog" aria-controls="camera-dialog">Full screen</button>
+          <div class="camera-panel-actions">
+            <button class="secondary-btn camera-play-toggle" type="button" data-camera-play-toggle aria-label="Pause camera">Pause</button>
+            <button class="secondary-btn camera-expand" type="button" data-camera-expand aria-haspopup="dialog" aria-controls="camera-dialog">Full screen</button>
+          </div>
         </div>
         <div class="panel-content camera-panel-content" id="camera-container">
           <div id="camera-placeholder" class="no-camera">Camera Unavailable</div>
@@ -120,6 +123,9 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       <div class="panel" id="control-grid">
         <div class="panel-header">Controls</div>
         <div class="panel-content">
+          <div class="control-status-line hidden" id="led-status-row">
+            LED status: <span id="led-status" class="status-pill">Unknown</span>
+          </div>
           <div class="btn-row">
             <button id="btn-led-on" class="control-btn">LED On</button>
             <button id="btn-clear-status" class="control-btn">Clear Status</button>
@@ -131,6 +137,12 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
           <div class="btn-row">
             <button id="btn-pause" class="control-btn">Pause</button>
             <button id="btn-resume" class="control-btn">Resume</button>
+          </div>
+          <div class="btn-row filtration-control-row hidden" id="filtration-controls-row">
+            <span class="control-row-label">Filtration</span>
+            <button id="btn-external-filtration" class="filtration-btn">External</button>
+            <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
+            <button id="btn-no-filtration" class="filtration-btn">Off</button>
           </div>
           <div class="btn-row">
             <button id="btn-cancel" class="control-btn">Cancel Print</button>
@@ -242,11 +254,6 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
         <div class="panel-content">
           <div class="filtration-section" id="filtration-section">
             <div class="status-title">Filtration: <span id="filtration-status">Off</span></div>
-            <div class="filtration-buttons">
-              <button id="btn-external-filtration" class="filtration-btn">External</button>
-              <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
-              <button id="btn-no-filtration" class="filtration-btn">Off</button>
-            </div>
           </div>
           <div class="tvoc-info hidden" id="tvoc-info">
             <div class="status-title">TVOC Level: <span id="tvoc-status">--</span></div>

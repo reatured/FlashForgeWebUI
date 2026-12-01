@@ -435,7 +435,10 @@ body {
 }
 
 .camera-panel-content {
-  flex: 1;
+  flex: 0 1 auto;
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: var(--camera-aspect-ratio, 16 / 9);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -445,10 +448,33 @@ body {
 }
 
 .camera-panel-content video-rtc {
+  position: relative;
   width: 100%;
   height: 100%;
   border-radius: 10px;
   background-color: var(--darker-bg);
+}
+
+.camera-panel-content video-rtc video {
+  object-fit: contain;
+}
+
+.camera-freeze-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #101414;
+  z-index: 1;
+  border-radius: 10px;
+}
+
+.camera-panel-actions,
+.camera-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .no-camera {
@@ -595,6 +621,49 @@ body {
   display: flex;
   gap: 12px;
   margin-bottom: 0;
+}
+
+.control-status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-color-secondary);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg-hover);
+  color: var(--text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.status-pill.on {
+  border-color: transparent;
+  background: var(--accent-color);
+  color: #ffffff;
+}
+
+.filtration-control-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.control-row-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-color-secondary);
+}
+
+.filtration-control-row .filtration-btn {
+  flex: 1 1 auto;
 }
 
 .control-btn {
