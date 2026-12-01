@@ -167,16 +167,19 @@ jobs:
         shell: bash
         run: |
           # ditto keeps the executable bit and avoids AppleDouble metadata files.
-          ditto -c -k --norsrc --noextattr \
-            "dist/${{ matrix.output }}" \
-            "dist/${{ matrix.output }}.zip"
+          # Strip the .bin suffix so the release asset is named
+          # flashforge-webui-macos-arm64.zip, matching the release notes.
+          OUTPUT="${{ matrix.output }}"
+          ZIP_NAME="${OUTPUT%.bin}.zip"
+          ditto -c -k --norsrc --noextattr "$OUTPUT" "dist/$ZIP_NAME"
 
       - name: Set artifact path
         id: artifact
         shell: bash
         run: |
           if [[ "${{ matrix.platform }}" == "mac" ]]; then
-            echo "path=dist/${{ matrix.output }}.zip" >> "$GITHUB_OUTPUT"
+            OUTPUT="${{ matrix.output }}"
+            echo "path=dist/${OUTPUT%.bin}.zip" >> "$GITHUB_OUTPUT"
           else
             echo "path=dist/${{ matrix.output }}" >> "$GITHUB_OUTPUT"
           fi
