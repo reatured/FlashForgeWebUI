@@ -4,9 +4,19 @@
  * retried, and stop() waits for an in-flight start instead of being undone by it.
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { EventEmitter } from 'events';
 import * as fs from 'fs';
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -55,7 +65,8 @@ jest.mock('./auth-middleware', () => {
   return {
     createRequestLogger: passThrough,
     createLoginRateLimiter: passThrough,
-    createErrorMiddleware: () => (_err: unknown, _req: unknown, _res: unknown, next: () => void) => next(),
+    createErrorMiddleware: () => (_err: unknown, _req: unknown, _res: unknown, next: () => void) =>
+      next(),
   };
 });
 
@@ -106,6 +117,28 @@ describe('WebUIManager lifecycle', () => {
     // One attempt means one server build; a second would have rebound the port.
     expect(webSocketManager.initialize).toHaveBeenCalledTimes(1);
     expect(manager.getStatus().isRunning).toBe(true);
+  });
+
+  it('falls back to the next port when the configured port is taken', async () => {
+    const blocker = net.createServer();
+    await new Promise<void>((resolve) => blocker.listen(0, '0.0.0.0', resolve));
+    const occupiedPort = (blocker.address() as net.AddressInfo).port;
+
+    configManager.getConfig.mockReturnValue({
+      WebUIEnabled: true,
+      WebUIPort: occupiedPort,
+      WebUIPassword: '',
+      WebUIPasswordRequired: false,
+    });
+
+    const manager = getWebUIManager();
+
+    try {
+      expect(await manager.start()).toBe(true);
+      expect(manager.getStatus().port).toBeGreaterThan(occupiedPort);
+    } finally {
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
   });
 
   it('retries after an attempt that failed before its first await', async () => {

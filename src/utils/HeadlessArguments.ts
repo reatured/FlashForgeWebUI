@@ -9,7 +9,7 @@
  *   node dist/index.js --all-saved-printers
  *   node dist/index.js --printers="192.168.1.100:new:12345678:SNMOMC1234567,192.168.1.101:legacy"
  *   node dist/index.js --printers="192.168.1.184:creator-5-pro:12345678:SNCRE51234567"
- *   node dist/index.js --webui-port=3001 --webui-password=mypassword
+ *   node dist/index.js --webui-port=27401 --webui-password=mypassword
  */
 
 import type { PrinterClientType } from '../types/printer';

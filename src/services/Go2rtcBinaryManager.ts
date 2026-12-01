@@ -22,6 +22,13 @@ type PkgProcess = NodeJS.Process & {
 
 const GO2RTC_VERSION = '1.9.13';
 
+const DEFAULT_GO2RTC_API_PORT = 1984;
+const DEFAULT_GO2RTC_WEBRTC_PORT = 8555;
+const DEFAULT_GO2RTC_RTSP_PORT = 8554;
+
+/** Number of consecutive ports tried when a preferred go2rtc port is taken. */
+const GO2RTC_PORT_FALLBACK_ATTEMPTS = 10;
+
 /**
  * Singleton manager for go2rtc binary lifecycle.
  */
@@ -40,14 +47,14 @@ export class Go2rtcBinaryManager {
   /** Path to runtime config file. */
   private configPath: string | null = null;
 
-  /** API port. */
-  private readonly apiPort = 1984;
+  /** API port (falls back when the preferred port is taken). */
+  private apiPort = DEFAULT_GO2RTC_API_PORT;
 
-  /** WebRTC port. */
-  private readonly webrtcPort = 8555;
+  /** WebRTC port (falls back when the preferred port is taken). */
+  private webrtcPort = DEFAULT_GO2RTC_WEBRTC_PORT;
 
-  /** RTSP port (go2rtc's default, kept so the loopback bind replaces it in place). */
-  private readonly rtspPort = 8554;
+  /** RTSP port (loopback only; falls back when the preferred port is taken). */
+  private rtspPort = DEFAULT_GO2RTC_RTSP_PORT;
 
   /** Timeout for graceful shutdown. */
   private readonly shutdownTimeoutMs = 5000;
@@ -147,7 +154,7 @@ export class Go2rtcBinaryManager {
     this.isStarting = true;
 
     try {
-      await this.assertRequiredPortsAvailable();
+      await this.selectPorts();
 
       const executablePath = await this.ensureExecutableBinaryPath();
       this.configPath = await this.generateConfig();
@@ -406,21 +413,55 @@ export class Go2rtcBinaryManager {
   }
 
   /**
-   * Ensure the fixed go2rtc ports are free before spawning a new instance.
+   * Pick the first free port for each go2rtc listener.
+   *
+   * Falling back instead of failing lets a second instance coexist with one that
+   * already owns the preferred ports. Ports are reserved in selection order so a
+   * fallback can never collide with another listener chosen for this instance.
    */
-  private async assertRequiredPortsAvailable(): Promise<void> {
-    const requiredPorts = [
-      { port: this.apiPort, label: 'go2rtc API' },
-      { port: this.webrtcPort, label: 'go2rtc WebRTC' },
-    ];
+  private async selectPorts(): Promise<void> {
+    this.apiPort = await this.findAvailablePort(DEFAULT_GO2RTC_API_PORT);
+    this.rtspPort = await this.findAvailablePort(DEFAULT_GO2RTC_RTSP_PORT, new Set([this.apiPort]));
+    this.webrtcPort = await this.findAvailablePort(
+      DEFAULT_GO2RTC_WEBRTC_PORT,
+      new Set([this.apiPort, this.rtspPort])
+    );
 
-    for (const { port, label } of requiredPorts) {
-      const isAvailable = await this.isPortAvailable(port);
-      if (!isAvailable) {
-        throw new Error(
-          `Port ${port} required for ${label} is already in use. Stop the other FlashForgeWebUI/go2rtc instance and try again.`
-        );
+    this.logPortFallback('API', DEFAULT_GO2RTC_API_PORT, this.apiPort);
+    this.logPortFallback('RTSP', DEFAULT_GO2RTC_RTSP_PORT, this.rtspPort);
+    this.logPortFallback('WebRTC', DEFAULT_GO2RTC_WEBRTC_PORT, this.webrtcPort);
+  }
+
+  /**
+   * Find the first free port at or above the preferred port.
+   */
+  private async findAvailablePort(
+    preferredPort: number,
+    reserved: ReadonlySet<number> = new Set()
+  ): Promise<number> {
+    const lastPort = Math.min(65535, preferredPort + GO2RTC_PORT_FALLBACK_ATTEMPTS - 1);
+
+    for (let port = preferredPort; port <= lastPort; port += 1) {
+      if (reserved.has(port)) {
+        continue;
       }
+
+      if (await this.isPortAvailable(port)) {
+        return port;
+      }
+    }
+
+    throw new Error(`No available port found for go2rtc between ${preferredPort} and ${lastPort}.`);
+  }
+
+  /**
+   * Log when a listener could not use its preferred port.
+   */
+  private logPortFallback(label: string, preferredPort: number, actualPort: number): void {
+    if (actualPort !== preferredPort) {
+      console.warn(
+        `[Go2rtcBinaryManager] ${label} port ${preferredPort} is in use; using ${actualPort} instead`
+      );
     }
   }
 

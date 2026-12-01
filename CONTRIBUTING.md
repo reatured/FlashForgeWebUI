@@ -52,7 +52,7 @@ pnpm run build
 pnpm start -- --no-printers
 ```
 
-Open `http://localhost:3000`. The default password is `changeme`.
+Open `http://localhost:27400`. The default password is `changeme`.
 
 For day-to-day work, `pnpm run dev` rebuilds the backend and frontend on change and restarts the server.
 

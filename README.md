@@ -42,7 +42,7 @@ Search hundreds of stored jobs in a compact grid with 10, 25, or 50 files per pa
 
 ### Quick start from source
 
-With Node.js 20+ and pnpm installed, build this branch from source. Then open [the local dashboard](http://localhost:3000) and pair your printer.
+With Node.js 20+ and pnpm installed, build this branch from source. Then open [the local dashboard](http://localhost:27400) and pair your printer.
 
 ```sh
 git clone --branch redesign/dashboard https://github.com/reatured/FlashForgeWebUI.git
@@ -144,8 +144,8 @@ Download the appropriate binary for your platform from the [Releases](https://gi
 | Platform | Binary | Notes |
 | --- | --- | --- |
 | **Windows x64** | `flashforge-webui-win-x64.exe` | Most Windows PCs |
-| **macOS x64** | `flashforge-webui-macos-x64.bin` | Intel Macs |
-| **macOS ARM** | `flashforge-webui-macos-arm64.bin` | Apple Silicon (M1/M2/M3) |
+| **macOS x64** | `flashforge-webui-macos-x64.zip` | Intel Macs (extract, then run) |
+| **macOS ARM** | `flashforge-webui-macos-arm64.zip` | Apple Silicon (M1/M2/M3; extract, then run) |
 | **Linux x64** | `flashforge-webui-linux-x64.bin` | Most Linux PCs |
 | **Linux ARM64** | `flashforge-webui-linux-arm64.bin` | Raspberry Pi 4/5 (64-bit OS) |
 | **Linux ARMv7** | `flashforge-webui-linux-armv7.bin` | Raspberry Pi 3/4 (32-bit OS) |
@@ -153,6 +153,13 @@ Download the appropriate binary for your platform from the [Releases](https://gi
 </div>
 
 **Raspberry Pi Users:** Use `flashforge-webui-linux-arm64.bin` for 64-bit Raspberry Pi OS, or `flashforge-webui-linux-armv7.bin` for 32-bit.
+
+**macOS Gatekeeper:** These binaries are ad-hoc signed but not notarized by Apple, so macOS may show “Apple could not verify … is free of malware” on first launch. If that is the only warning, verify the file against `SHA256SUMS.txt` from the release, then allow it in **System Settings → Privacy & Security → Open Anyway**. If macOS says it detected malware, will damage your computer, or moved the file to the Trash, do not run it.
+
+```bash
+# Alternative to the Privacy & Security prompt, only for a checksum-verified file
+xattr -d com.apple.quarantine ~/Downloads/flashforge-webui-macos-arm64.bin
+```
 
 ```bash
 # Make the binary executable (Linux/macOS)
@@ -191,7 +198,7 @@ docker compose up -d
 
 </div>
 
-- **Host networking is recommended.** Printer discovery uses a UDP broadcast, which does not leave Docker's default bridge network. Host networking also lets camera WebRTC work with no extra setup. Docker host networking works on Linux, which includes the Raspberry Pi. On Docker Desktop (Windows/macOS), use bridge mode with `-p 3000:3000 -p 8555:8555` and add printers by IP address.
+- **Host networking is recommended.** Printer discovery uses a UDP broadcast, which does not leave Docker's default bridge network. Host networking also lets camera WebRTC work with no extra setup. Docker host networking works on Linux, which includes the Raspberry Pi. On Docker Desktop (Windows/macOS), use bridge mode with `-p 27400:27400 -p 8555:8555` and add printers by IP address.
 - **Data:** config, saved printers (including their check codes), and caches live in the `/data` volume. Keep it on a named volume or a host folder. The container runs as UID `1000`. If you bind-mount a host folder, make it writable by that user (`sudo chown 1000:1000 ./data`).
 - **Startup mode:** the image starts with `--all-saved-printers`. To use a different mode, pass it after the image name, for example `... flashforge-webui:latest --last-used`.
 
@@ -232,14 +239,16 @@ pnpm run dev
 After starting the server, open your browser and navigate to:
 
 ```
-http://localhost:3000
+http://localhost:27400
 ```
 
 Or if accessing from another device on your network:
 
 ```
-http://<server-ip>:3000
+http://<server-ip>:27400
 ```
+
+**Port selection:** The default port is `27400`, which avoids the common `3000`/`8000`/`8080` development ports. If that port is already in use, the server tries the next nine ports and logs the URL it actually bound to. Pass `--webui-port=PORT` to start from a different port.
 
 **Pairing a Printer:** See the [wiki](https://github.com/Parallel-7/FlashForgeWebUI/wiki/) for step-by-step pairing instructions, including where to find the check code and serial number. It also covers multiple printers and OrcaSlicer integration.
 
@@ -247,7 +256,7 @@ http://<server-ip>:3000
 
 **Default Login:** The default password is `changeme`. You should change this in the active config file (by default `data/config.json`, or the directory pointed to by `DATA_DIR`) or via the `--webui-password` flag.
 
-**Remote Access / Port Forwarding:** Everything the WebUI needs - including live camera streams - is served over the single WebUI port (default `3000`). If you expose the WebUI outside your LAN, forward **only** that port. Camera video is tunneled through the authenticated WebUI server, so do **not** forward the internal go2rtc streaming port (`1984`); it has no authentication of its own and should never be reachable from outside your machine's network.
+**Remote Access / Port Forwarding:** Everything the WebUI needs - including live camera streams - is served over the single WebUI port (default `27400`). If you expose the WebUI outside your LAN, forward **only** that port. Camera video is tunneled through the authenticated WebUI server, so do **not** forward the internal go2rtc streaming port (`1984`); it has no authentication of its own and should never be reachable from outside your machine's network.
 
 <div align="center">
   <h2>Command Line Options</h2>
@@ -261,7 +270,7 @@ http://<server-ip>:3000
 | **--all-saved-printers** | Connect to all saved printers on startup |
 | **--printers="IP:TYPE[:CODE[:SERIAL]],..."** | Connect to specific printers (TYPE: "new", "legacy", "creator-5", or "creator-5-pro"). SERIAL is required for the Creator 5 series |
 | **--no-printers** | Start WebUI only, without connecting to any printer |
-| **--webui-port=PORT** | Override the WebUI port (default: 3000) |
+| **--webui-port=PORT** | Override the WebUI port (default: 27400; falls back to the next free port) |
 | **--webui-password=PASS** | Override the WebUI password |
 
 </div>
@@ -288,7 +297,7 @@ pnpm start
 | Setting | Default | Description |
 | --- | --- | --- |
 | **WebUIEnabled** | `true` | Enable/disable the web interface |
-| **WebUIPort** | `3000` | Port for the web server |
+| **WebUIPort** | `27400` | Port for the web server (falls back to the next free port if taken) |
 | **WebUIPassword** | `changeme` | Login password (change this!) |
 | **WebUIPasswordRequired** | `true` | Require password to access |
 | **SpoolmanEnabled** | `false` | Enable Spoolman integration |
@@ -350,12 +359,12 @@ pnpm run build:mac-arm      # macOS ARM (Apple Silicon)
 | --- | --- |
 | **"Cannot GET /" or blank page when accessing WebUI** | If running from source: Make sure you ran `pnpm run build` before `pnpm start`<br>If using a pre-1.0.2 binary: Update to version 1.0.2 or later (fixes static file serving bug) |
 | **"Permission denied" when running binary** | Run `chmod +x flashforge-webui-linux-*.bin` to make executable |
-| **Port already in use** | Change the port in the active config file (default `data/config.json`, or the directory pointed to by `DATA_DIR`) or use `--webui-port=3001` |
+| **Port already in use** | The server tries the next nine ports automatically. To start from a different port, change `WebUIPort` in the active config file (default `data/config.json`, or the directory pointed to by `DATA_DIR`) or use `--webui-port=27401` |
 | **Cannot connect to printer** | Ensure your printer is on the same network as the device running WebUI<br>Check that the printer's IP address is correct<br>For legacy printers, ensure TCP port 8899 is accessible<br>When adding a modern printer by hand, enter both its serial number and check code<br>See the [wiki](https://github.com/Parallel-7/FlashForgeWebUI/wiki/) for pairing instructions |
 | **Docker: no printers found by discovery** | Run the container with host networking (`--network host`). On Docker Desktop, add the printer by IP address instead |
-| **Camera works locally but not remotely** | Forward only the WebUI port (default `3000`). Video is tunneled through it, so the go2rtc port (`1984`) should never be forwarded |
+| **Camera works locally but not remotely** | Forward only the WebUI port (default `27400`). Video is tunneled through it, so the go2rtc port (`1984`) should never be forwarded |
 | **`401 Unauthorized` from `npm.pkg.github.com` when installing** | Older versions pulled some packages from GitHub Packages through `package-lock.json`. Since 1.2.0 every dependency is on public npm and the project uses pnpm: update your checkout and run `pnpm install`, not `npm install` |
-| **Selecting the correct binary for your platform** | Windows: `flashforge-webui-win-x64.exe`<br>macOS Intel: `flashforge-webui-macos-x64.bin`<br>macOS Apple Silicon: `flashforge-webui-macos-arm64.bin`<br>Linux x64: `flashforge-webui-linux-x64.bin`<br>Raspberry Pi (64-bit OS): `flashforge-webui-linux-arm64.bin`<br>Raspberry Pi (32-bit OS): `flashforge-webui-linux-armv7.bin`<br>Check your architecture with `uname -m` (x86_64 = x64, aarch64 = ARM64, armv7l = ARMv7) |
+| **Selecting the correct binary for your platform** | Windows: `flashforge-webui-win-x64.exe`<br>macOS Intel: `flashforge-webui-macos-x64.zip`<br>macOS Apple Silicon: `flashforge-webui-macos-arm64.zip`<br>Linux x64: `flashforge-webui-linux-x64.bin`<br>Raspberry Pi (64-bit OS): `flashforge-webui-linux-arm64.bin`<br>Raspberry Pi (32-bit OS): `flashforge-webui-linux-armv7.bin`<br>Check your architecture with `uname -m` (x86_64 = x64, aarch64 = ARM64, armv7l = ARMv7) |
 
 </div>
 

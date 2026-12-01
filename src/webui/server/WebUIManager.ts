@@ -26,19 +26,20 @@ import * as os from 'os';
 import * as path from 'path';
 import { getConfigManager } from '../../managers/ConfigManager';
 import { getEnvironmentService } from '../../services/EnvironmentService';
+import { DEFAULT_WEBUI_PORT } from '../../types/config';
 import type { PollingData } from '../../types/polling';
 import { AppError, ErrorCode } from '../../utils/error.utils';
 import { WebUILoginRequestSchema } from '../schemas/web-api.schemas';
 import type { StandardAPIResponse, WebUILoginResponse } from '../types/web-api.types';
 import { getAuthManager } from './AuthManager';
 import { buildRouteDependencies, createAPIRoutes } from './api-routes';
-import { CameraStreamProxy } from './CameraStreamProxy';
 import {
   type AuthenticatedRequest,
   createErrorMiddleware,
   createLoginRateLimiter,
   createRequestLogger,
 } from './auth-middleware';
+import { CameraStreamProxy } from './CameraStreamProxy';
 import { registerPublicThemeRoutes } from './routes/theme-routes';
 import { disposeUploadStaging } from './upload-staging';
 import { getWebSocketManager } from './WebSocketManager';
@@ -70,6 +71,9 @@ interface WebUIServerOptions {
   readonly enabled: boolean;
 }
 
+/** Number of consecutive ports tried when the configured WebUI port is taken. */
+const WEBUI_PORT_FALLBACK_ATTEMPTS = 10;
+
 /**
  * WebUI Manager - Handles web server lifecycle and coordination
  */
@@ -90,7 +94,10 @@ export class WebUIManager extends EventEmitter {
   /** In-flight start attempt, shared by concurrent start() callers */
   private startPromise: Promise<boolean> | null = null;
   private serverIP: string = 'localhost';
-  private port: number = 3000;
+  /** Port the server actually bound to (may differ from the configured port after fallback). */
+  private port: number = DEFAULT_WEBUI_PORT;
+  /** Port requested by configuration; used to decide when a restart is needed. */
+  private configuredPort: number = DEFAULT_WEBUI_PORT;
 
   // Client tracking
   private connectedClients: number = 0;
@@ -371,7 +378,7 @@ export class WebUIManager extends EventEmitter {
     }
 
     // If port changed, restart server
-    if (this.isRunning && options.port !== this.port) {
+    if (this.isRunning && options.port !== this.configuredPort) {
       console.log('WebUI port changed, restarting server...');
       await this.stop();
       await this.start();
@@ -424,6 +431,7 @@ export class WebUIManager extends EventEmitter {
 
       this.expressApp = express();
       const expressApp = this.expressApp;
+      this.configuredPort = config.WebUIPort;
       this.port = config.WebUIPort;
 
       this.setupMiddleware();
@@ -595,36 +603,101 @@ export class WebUIManager extends EventEmitter {
         return;
       }
 
-      const onError = (err: NodeJS.ErrnoException) => {
-        if (err.code === 'EADDRINUSE') {
-          console.error(`Port ${this.port} is already in use`);
-          reject(
-            new AppError(
-              `Port ${this.port} is already in use. Please choose a different port in settings.`,
-              ErrorCode.NETWORK,
-              { port: this.port }
-            )
-          );
-        } else if (err.code === 'EACCES') {
-          console.error(`Access denied to port ${this.port}`);
-          reject(
-            new AppError(
-              `Access denied to port ${this.port}. Try a port number above 1024.`,
-              ErrorCode.NETWORK,
-              { port: this.port }
-            )
-          );
-        } else {
-          reject(err);
+      const requestedPort = this.port;
+      let attempt = 0;
+      let settled = false;
+      let activeErrorHandler: ((err: NodeJS.ErrnoException) => void) | null = null;
+
+      // A failed listen leaves the callback it was given queued on the server, so
+      // retrying with a callback would run every earlier attempt's callback on
+      // success. Attach one listening handler before the first attempt instead.
+      const onListening = (): void => {
+        if (settled) {
+          return;
         }
+        settled = true;
+        httpServer.removeListener('listening', onListening);
+
+        if (activeErrorHandler) {
+          httpServer.removeListener('error', activeErrorHandler);
+          activeErrorHandler = null;
+        }
+
+        const address = httpServer.address();
+        this.port = typeof address === 'object' && address !== null ? address.port : this.port;
+
+        if (requestedPort !== 0 && this.port !== requestedPort) {
+          console.log(`[WebUI] Port ${requestedPort} was unavailable; listening on ${this.port}`);
+        }
+
+        resolve();
       };
 
-      httpServer.once('error', onError);
+      const fail = (error: Error): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        httpServer.removeListener('listening', onListening);
 
-      httpServer.listen(this.port, '0.0.0.0', () => {
-        httpServer.removeListener('error', onError);
-        resolve();
-      });
+        if (activeErrorHandler) {
+          httpServer.removeListener('error', activeErrorHandler);
+          activeErrorHandler = null;
+        }
+
+        reject(error);
+      };
+
+      httpServer.once('listening', onListening);
+
+      const tryListen = (port: number): void => {
+        const onError = (err: NodeJS.ErrnoException) => {
+          httpServer.removeListener('error', onError);
+          activeErrorHandler = null;
+
+          if (err.code === 'EADDRINUSE') {
+            const nextPort = port + 1;
+            const canFallback = attempt < WEBUI_PORT_FALLBACK_ATTEMPTS - 1 && nextPort <= 65535;
+
+            if (canFallback) {
+              attempt += 1;
+              console.warn(`[WebUI] Port ${port} is already in use; trying ${nextPort}...`);
+              tryListen(nextPort);
+              return;
+            }
+
+            console.error(`Port ${port} is already in use`);
+            fail(
+              new AppError(
+                `No available port found between ${requestedPort} and ${port}. Please choose a different port in settings.`,
+                ErrorCode.NETWORK,
+                { port: requestedPort }
+              )
+            );
+            return;
+          }
+
+          if (err.code === 'EACCES') {
+            console.error(`Access denied to port ${port}`);
+            fail(
+              new AppError(
+                `Access denied to port ${port}. Try a port number above 1024.`,
+                ErrorCode.NETWORK,
+                { port }
+              )
+            );
+            return;
+          }
+
+          fail(err);
+        };
+
+        activeErrorHandler = onError;
+        httpServer.once('error', onError);
+        httpServer.listen(port, '0.0.0.0');
+      };
+
+      tryListen(requestedPort);
     });
   }
 

@@ -128,11 +128,68 @@ jobs:
             fi
           fi
 
+      - name: Verify macOS signature
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          codesign --verify --strict --verbose=2 "dist/${{ matrix.output }}"
+
+      - name: Smoke test macOS binary
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PORT=38123
+          "dist/${{ matrix.output }}" --webui-port=$PORT --no-printers > /tmp/flashforge-smoke.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            ACTUAL_PORT=$(grep -o 'WebUI server running at http://[^ ]*' /tmp/flashforge-smoke.log | tail -1 | sed 's/.*://' || true)
+
+            if [[ -n "$ACTUAL_PORT" ]] && curl -fsS "http://127.0.0.1:$ACTUAL_PORT/" > /dev/null; then
+              echo "macOS binary responded on port $ACTUAL_PORT"
+              exit 0
+            fi
+
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "macOS binary exited before it served a request"
+              cat /tmp/flashforge-smoke.log
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          echo "macOS binary did not respond within 60 seconds"
+          cat /tmp/flashforge-smoke.log
+          exit 1
+
+      - name: Package macOS artifact
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          # ditto keeps the executable bit and avoids AppleDouble metadata files.
+          ditto -c -k --norsrc --noextattr \
+            "dist/${{ matrix.output }}" \
+            "dist/${{ matrix.output }}.zip"
+
+      - name: Set artifact path
+        id: artifact
+        shell: bash
+        run: |
+          if [[ "${{ matrix.platform }}" == "mac" ]]; then
+            echo "path=dist/${{ matrix.output }}.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=dist/${{ matrix.output }}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.output }}
-          path: dist/${{ matrix.output }}
+          path: ${{ steps.artifact.outputs.path }}
           if-no-files-found: error
 
   create_github_release:
@@ -181,6 +238,15 @@ jobs:
 
           echo "Prepared assets in release_assets:"
           ls -lh release_assets/
+
+      - name: Generate SHA-256 checksums
+        working-directory: release_assets
+        shell: bash
+        run: |
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\0' \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Generate Release Notes
         id: generate_notes
@@ -255,8 +321,8 @@ jobs:
           Download the file for your platform:
 
           - **Windows (x64)**: \`flashforge-webui-win-x64.exe\`
-          - **macOS (Intel)**: \`flashforge-webui-macos-x64.bin\`
-          - **macOS (Apple Silicon)**: \`flashforge-webui-macos-arm64.bin\`
+          - **macOS (Intel)**: \`flashforge-webui-macos-x64.zip\`
+          - **macOS (Apple Silicon)**: \`flashforge-webui-macos-arm64.zip\`
           - **Linux (x64)**: \`flashforge-webui-linux-x64.bin\`
           - **Linux (ARM64)**: \`flashforge-webui-linux-arm64.bin\` (Raspberry Pi 4/5, ARM servers)
           - **Linux (ARMv7)**: \`flashforge-webui-linux-armv7.bin\` (Raspberry Pi 3, older ARM devices)
@@ -264,8 +330,33 @@ jobs:
           ## Installation
 
           1. Download the file for your platform.
-          2. On Linux and macOS, make the file executable: \`chmod +x flashforge-webui-*.bin\`
-          3. Start the file: \`./flashforge-webui-*.bin\`. On Windows, start \`flashforge-webui-*.exe\`.
+          2. macOS: unzip the archive and start the binary:
+             \`\`\`bash
+             unzip flashforge-webui-macos-arm64.zip
+             ./flashforge-webui-macos-arm64.bin
+             \`\`\`
+          3. Linux: make the file executable, then start it:
+             \`\`\`bash
+             chmod +x flashforge-webui-linux-x64.bin
+             ./flashforge-webui-linux-x64.bin
+             \`\`\`
+          4. Windows: start \`flashforge-webui-win-x64.exe\`.
+
+          ### macOS Gatekeeper
+
+          The macOS binaries are ad-hoc signed but not notarized by Apple. On first launch macOS may say that it cannot verify the file is free of malware.
+
+          - If that is the only warning, verify the download against \`SHA256SUMS.txt\`, then allow the app in **System Settings → Privacy & Security → Open Anyway**.
+          - If macOS says it detected malware, that the file will damage your computer, or moves it to the Trash, do not run it.
+
+          ## Verify downloads
+
+          Each release includes \`SHA256SUMS.txt\`. Compare your download with the matching line:
+
+          \`\`\`bash
+          shasum -a 256 flashforge-webui-macos-arm64.zip   # macOS
+          sha256sum flashforge-webui-linux-x64.bin         # Linux
+          \`\`\`
 
           ## Usage
 
@@ -274,7 +365,7 @@ jobs:
           ./flashforge-webui-linux-x64.bin
           \`\`\`
 
-          After startup, open \`http://localhost:3000\` in your browser. This is the default address.
+          After startup, open \`http://localhost:27400\` in your browser. This is the default address. If port 27400 is already in use, the server tries the next nine ports and logs the URL it actually bound to.
           The default password is \`changeme\`. To change it, use your config file or \`--webui-password\`.
 
           To connect to printers automatically, use these command-line options:
@@ -289,7 +380,7 @@ jobs:
           ./flashforge-webui-linux-x64.bin --printers="192.168.1.100:new:12345678"
 
           # Change the WebUI port and password
-          ./flashforge-webui-linux-x64.bin --webui-port=3001 --webui-password=mypassword
+          ./flashforge-webui-linux-x64.bin --webui-port=27401 --webui-password=mypassword
           \`\`\`
 
           ## More Information

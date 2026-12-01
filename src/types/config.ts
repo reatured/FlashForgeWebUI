@@ -97,12 +97,20 @@ export const DEFAULT_THEME: ThemeColors = {
 };
 
 /**
+ * Default WebUI port.
+ *
+ * Deliberately outside the common 3000/8000/8080 range so the dashboard does not
+ * collide with the usual local development servers.
+ */
+export const DEFAULT_WEBUI_PORT = 27400;
+
+/**
  * Default configuration values for standalone WebUI
  */
 export const DEFAULT_CONFIG: AppConfig = {
   // WebUI Server (always enabled in standalone)
   WebUIEnabled: true,
-  WebUIPort: 3000,
+  WebUIPort: DEFAULT_WEBUI_PORT,
   WebUIPassword: 'changeme',
   WebUIPasswordRequired: true,
 

@@ -20,7 +20,6 @@ describe('ConfigManager', () => {
   let configManager: ConfigManager;
 
   beforeEach(() => {
-
     // Mock fs.existsSync to return true for config directory
     jest.spyOn(fs, 'existsSync').mockReturnValue(true);
 
@@ -28,7 +27,7 @@ describe('ConfigManager', () => {
     jest.spyOn(fs, 'readFileSync').mockReturnValue(
       JSON.stringify({
         WebUIEnabled: true,
-        WebUIPort: 3000,
+        WebUIPort: 27400,
         WebUIPassword: 'testpass',
         WebUIPasswordRequired: true,
         DiscordSync: false,
@@ -107,7 +106,7 @@ describe('ConfigManager', () => {
     it('should get single configuration value', () => {
       const port = configManager.get('WebUIPort');
 
-      expect(port).toBe(3000);
+      expect(port).toBe(27400);
     });
 
     it('should return undefined for non-existent key', () => {
