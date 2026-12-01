@@ -165,7 +165,9 @@ test.describe('WebUI smoke', () => {
     );
 
     const target = before.contexts.find((context) => !context.isActive);
-    expect(target, 'expected an inactive context to switch to').toBeTruthy();
+    if (!target) {
+      throw new Error('expected an inactive context to switch to');
+    }
 
     await signIn(page, webui);
 
@@ -180,14 +182,14 @@ test.describe('WebUI smoke', () => {
       );
     }
 
-    await selector.selectOption(target!.id);
+    await selector.selectOption(target.id);
 
     // Assert against the server's own view of the active context, not the dropdown's
     // rendering: a selector that updates locally while the switch never reaches the
     // server is exactly the regression worth catching.
     await expect
       .poll(async () => (await fetchContexts(webui, token)).activeContextId, { timeout: 15_000 })
-      .toBe(target!.id);
+      .toBe(target.id);
 
     const after = await fetchContexts(webui, token);
     expect(after.contexts.filter((context) => context.isActive)).toHaveLength(1);

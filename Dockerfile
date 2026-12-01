@@ -40,10 +40,10 @@ WORKDIR /app
 USER 1000:1000
 VOLUME ["/data"]
 
-# 3000: WebUI (the only port to expose or forward; camera video is tunneled
+# 27400: WebUI (the only port to expose or forward; camera video is tunneled
 # through it). 8555: go2rtc WebRTC media. go2rtc's API and RTSP ports bind to
 # loopback inside the container and are never published.
-EXPOSE 3000 8555
+EXPOSE 27400 8555
 
 ENTRYPOINT ["/app/flashforge-webui"]
 CMD ["--all-saved-printers"]

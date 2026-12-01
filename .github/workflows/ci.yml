@@ -80,6 +80,10 @@ jobs:
 
   e2e-emulator:
     name: E2E (emulator + browser)
+    # The emulator lives in a separate repository that forks may not be able to read.
+    # Upstream runs this automatically; a fork can opt in by setting the
+    # FF_EMULATOR_E2E repository variable to "true" once it has access.
+    if: github.repository == 'Parallel-7/FlashForgeWebUI' || vars.FF_EMULATOR_E2E == 'true'
     runs-on: ubuntu-latest
     needs: verify
     timeout-minutes: 40
@@ -87,7 +91,7 @@ jobs:
       - name: Checkout FlashForgeWebUI
         uses: actions/checkout@v4
 
-      # The emulator lives in a separate public repo and provides the printers this
+      # The emulator lives in a separate repository and provides the printers this
       # track drives, so no real hardware is needed. Pinned to a release tag so an
       # emulator change cannot silently break or silently change this CI; bump the
       # tag (or dispatch with emulator-ref) to pick up a new emulator release.

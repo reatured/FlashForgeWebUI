@@ -2,7 +2,9 @@ name: E2E Test Binaries
 
 on:
   push:
-    branches: ['**']
+    # Feature branches are covered by pull_request. Keeping push to the long-lived
+    # branches avoids building the full matrix twice for every commit.
+    branches: [main, alpha]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -30,6 +32,10 @@ on:
       - '.github/workflows/docker-image.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
+
+concurrency:
+  group: e2e-binaries-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

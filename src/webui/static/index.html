@@ -232,7 +232,7 @@
           <header class="camera-dialog-header">
             <h2 id="camera-dialog-title">Printer camera</h2>
             <form method="dialog">
-              <button class="secondary-btn" autofocus>Close camera</button>
+              <button class="secondary-btn" type="submit" autofocus>Close camera</button>
             </form>
           </header>
           <div id="camera-dialog-stream"><p>Camera offline</p></div>
@@ -274,6 +274,7 @@
               <button id="printer-file-back" class="secondary-btn" type="button">Back to files</button>
               <h3 id="printer-file-name"></h3>
               <div id="printer-file-preview"></div>
+              <!-- biome-ignore lint/a11y/useMediaCaption: printer recordings have no caption track -->
               <video id="printer-file-video" controls playsinline preload="auto" hidden></video>
               <a id="printer-file-download" class="secondary-btn" download hidden>Download file</a>
               <button id="printer-file-delete" class="secondary-btn" type="button">Delete from printer</button>

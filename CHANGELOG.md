@@ -10,10 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Docker image.** Each release now publishes a container image to `ghcr.io/parallel-7/flashforge-webui` for x64, ARM64, and ARMv7. The image contains the same binary as the release files. The `latest` tag follows stable releases and the `alpha` tag follows pre-releases. The repository has a `compose.yaml` example. Use host networking so that printer discovery operates. The image runs as a user that is not root, and it keeps all data in the `/data` volume. Thanks to @jasonmeisel for the proposal and the first version (#25).
+- **Port fallback.** The WebUI now starts on the next free port when the configured one is taken, and go2rtc's internal API, RTSP, and WebRTC listeners do the same. A second instance can run without stopping the first.
 
 ### Changed
 
 - **README.** A new button at the top links to the wiki. The Usage and Troubleshooting sections link to the wiki, which shows how to pair a printer.
+- **Default WebUI port.** The default is now `27400` instead of `3000`, so it no longer collides with common development servers. Existing config files keep their saved port.
+- **macOS downloads.** macOS release binaries are now shipped as `.zip` files, which preserve the executable bit. Every release also includes `SHA256SUMS.txt` for download verification.
 
 ## [1.2.0] - 2026-10-17
 

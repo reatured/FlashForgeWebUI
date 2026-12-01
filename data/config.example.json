@@ -1,6 +1,6 @@
 {
   "WebUIEnabled": true,
-  "WebUIPort": 3000,
+  "WebUIPort": 27400,
   "WebUIPassword": "changeme",
   "WebUIPasswordRequired": true,
   "DiscordSync": false,
