@@ -18,7 +18,7 @@ import {
   isMultiColorJobFile,
 } from '../shared/formatting.js';
 import { describeStoredFileTracking } from '../shared/stored-file-tracking.js';
-import { clearPrinterFileCache, getCachedPrinterFile, preloadPrinterFile, PRINTER_FILE_PREFETCH_LIMIT } from '../features/printer-file-cache.js';
+import { clearPrinterFileCache, forgetCachedPrinterFile, getCachedPrinterFile, preloadPrinterFile, PRINTER_FILE_PREFETCH_LIMIT } from '../features/printer-file-cache.js';
 import { loadSpoolmanConfig } from '../features/spoolman.js';
 
 /**
@@ -129,7 +129,8 @@ export function updateFilePrintAvailability(): void {
   if (!button || !modal || modal.classList.contains('hidden')) return;
 
   const ready = state.isConnected && isPrinterReadyForStoredJob(state.printerStatus?.printerState);
-  button.disabled = !ready || !state.selectedFile;
+  const deleting = document.querySelector<HTMLButtonElement>('#printer-file-delete')?.disabled;
+  button.disabled = !ready || !state.selectedFile || Boolean(deleting);
   const status = $('printer-file-status');
   if (status) status.textContent = ready ? '' : 'Printing is available when the printer is ready.';
 }
@@ -453,6 +454,48 @@ function closePrinterFileDetail(): void {
   setPrinterFileHidden('printer-files-grid', false);
 }
 
+async function deletePrinterFile(entry: BrowserEntry, signal: AbortSignal): Promise<void> {
+  const button = document.querySelector<HTMLButtonElement>('#printer-file-delete');
+  const path = entry.kind === 'print' ? entry.job.fileName : entry.video.path;
+  const name = entry.kind === 'print' ? entry.job.fileName : entry.video.name;
+  if (!button || button.disabled || !window.confirm(`Permanently delete “${name}” from the printer?`)) return;
+
+  const contextId = fileSessionContext;
+  const contentUrl = fileContentUrl(entry);
+  button.disabled = true;
+  updateFilePrintAvailability();
+  try {
+    const result = await apiRequest<ApiResponse>('/api/file-manager/browser/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contextId, kind: entry.kind, path }),
+    });
+    if (!result.success) throw new Error(result.error || 'Could not delete the file.');
+    forgetCachedPrinterFile(contentUrl);
+    if (contextId !== fileSessionContext || $('file-modal')?.classList.contains('hidden')) return;
+
+    if (entry.kind === 'print') {
+      printFiles = printFiles.filter((file) => file.fileName !== path);
+      state.jobMetadata.delete(path);
+    } else {
+      videoFiles = videoFiles?.filter((file) => file.path !== path) ?? null;
+    }
+    if (!signal.aborted) closePrinterFileDetail();
+    if (!$('printer-files-grid')?.hidden) renderPrinterFilePage();
+    showToast('File deleted from the printer', 'success');
+  } catch (error) {
+    if (!signal.aborted) {
+      const message = error instanceof Error ? error.message : 'Could not delete the file.';
+      showToast(message, 'error');
+    }
+  } finally {
+    if (!signal.aborted) {
+      button.disabled = false;
+      updateFilePrintAvailability();
+    }
+  }
+}
+
 function openPrinterFile(entry: BrowserEntry, poster: HTMLElement): void {
   stopPagePreload();
   closePrinterFileDetail();
@@ -474,11 +517,16 @@ function openPrinterFile(entry: BrowserEntry, poster: HTMLElement): void {
     state.selectedFile = entry.job.fileName;
     download.download = entry.job.fileName;
   }
-  updateFilePrintAvailability();
   $('printer-file-back')?.focus();
 
   activePreview = new AbortController();
   const { signal } = activePreview;
+  const deleteButton = document.querySelector<HTMLButtonElement>('#printer-file-delete');
+  if (deleteButton) {
+    deleteButton.disabled = false;
+    deleteButton.onclick = () => void deletePrinterFile(entry, signal);
+  }
+  updateFilePrintAvailability();
   const renderThumb = (thumbnail: string): void => {
     if (entry.kind === 'video') {
       video.poster = thumbnail;

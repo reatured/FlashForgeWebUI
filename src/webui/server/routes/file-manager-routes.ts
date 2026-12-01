@@ -116,6 +116,35 @@ export function registerFileManagerRoutes(router: Router, deps: RouteDependencie
     }
   });
 
+  router.post('/file-manager/browser/delete', async (req: AuthenticatedRequest, res: Response) => {
+    const resolution = resolveContext(req, deps, { requireBackendReady: true });
+    if (!resolution.success) return sendErrorResponse(res, resolution.statusCode, resolution.error);
+    const { path, kind } = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof path !== 'string' || !path || (kind !== 'print' && kind !== 'video')) {
+      return sendErrorResponse(res, 400, 'Invalid printer file request');
+    }
+
+    try {
+      if (kind === 'print') {
+        const status = await deps.backendManager.getPrinterStatus(resolution.contextId);
+        if (!status.success) return sendErrorResponse(res, 503, 'Could not check printer status');
+        const { printerState, currentJob } = status.status;
+        const ready = ['idle', 'ready', 'completed', 'cancelled'].includes(printerState.toLowerCase());
+        const activeFile = currentJob?.split('/').at(-1);
+        if (!ready && (!activeFile || activeFile === path)) {
+          return sendErrorResponse(res, 409, 'This file may be in use by the printer');
+        }
+      }
+      const deleted = await service.deleteBrowserFile(
+        toFileManagerTarget(resolution), path, kind === 'video'
+      );
+      if (!deleted) return sendErrorResponse(res, 404, 'Printer file not found');
+      return res.json({ success: true });
+    } catch (error) {
+      return sendErrorResponse(res, error instanceof RangeError ? 400 : 502, toAppError(error).message);
+    }
+  });
+
   router.get(PRINTER_FILE_CONTENT_PATH, async (req: AuthenticatedRequest, res: Response) => {
     const resolution = resolveContext(req, deps);
     if (!resolution.success) return sendErrorResponse(res, resolution.statusCode, resolution.error);

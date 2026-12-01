@@ -10,6 +10,13 @@ export function getCachedPrinterFile(url: string): Blob | undefined {
   return cache.get(url);
 }
 
+export function forgetCachedPrinterFile(url: string): void {
+  const blob = cache.get(url);
+  if (!blob) return;
+  cache.delete(url);
+  cachedBytes -= blob.size;
+}
+
 export function clearPrinterFileCache(): void {
   cache.clear();
   cachedBytes = 0;

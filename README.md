@@ -40,7 +40,7 @@
 
 See print progress, current layer, time remaining, and nozzle and bed temperatures at a glance. Expand the live camera to fullscreen, or browse saved recordings and play them in the dashboard. The responsive layout puts the same print details within reach on your phone.
 
-Search hundreds of stored jobs in a compact grid with 10, 25, or 50 files per page. Preview a job and start it when the printer is ready. The file browser loads thumbnails first and prefetches the current page within a fixed memory budget. Recorded video and original-file downloads use the printer’s SSH settings.
+Search hundreds of stored jobs in a compact grid with 10, 25, or 50 files per page. Preview a job and start it when the printer is ready. Delete stored jobs and recordings from their detail view after confirming. The file browser loads thumbnails first and prefetches the current page within a fixed memory budget. Recorded video and original-file downloads use the printer’s SSH settings.
 
 ### Try the redesign
 

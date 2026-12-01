@@ -649,6 +649,27 @@ export class FileManagerService {
     };
   }
 
+  public async deleteBrowserFile(
+    target: FileManagerTarget,
+    relative: string,
+    video: boolean
+  ): Promise<boolean> {
+    const profile = this.getProfile(target);
+    const sftp = await this.getSftp(target);
+    const path = await this.resolveBrowserPath(sftp, profile.internalRoot, relative, video);
+    if ((await sftpFileSize(sftp, path)) === null) return false;
+
+    await sftpUnlink(sftp, path);
+    if (!video) {
+      const name = baseName(path);
+      await this.deleteSidecarThumbnails(sftp, profile, name);
+      await getThumbnailCacheService().invalidate(target.serialNumber, name).catch((error) => {
+        console.warn('[FileManager] Could not invalidate deleted file thumbnail:', errorMessage(error));
+      });
+    }
+    return true;
+  }
+
   public async getBrowserRecordingThumbnail(
     target: FileManagerTarget,
     relative: string
