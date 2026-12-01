@@ -8,7 +8,7 @@
  */
 
 import type { ApiResponse, FileListResponse, WebUIJobFile } from '../app.js';
-import { state } from '../core/AppState.js';
+import { getCurrentContextId, state } from '../core/AppState.js';
 import { apiRequest } from '../core/Transport.js';
 import { $, hideElement, showElement, showToast } from '../shared/dom.js';
 import {
@@ -18,6 +18,7 @@ import {
   isMultiColorJobFile,
 } from '../shared/formatting.js';
 import { describeStoredFileTracking } from '../shared/stored-file-tracking.js';
+import { clearPrinterFileCache, forgetCachedPrinterFile, getCachedPrinterFile, preloadPrinterFile, PRINTER_FILE_PREFETCH_LIMIT } from '../features/printer-file-cache.js';
 import { loadSpoolmanConfig } from '../features/spoolman.js';
 
 /**
@@ -77,8 +78,62 @@ function currentTargetTemperature(target: TemperatureTarget): number {
 
 let dialogHandlers: DialogHandlers = {};
 
-/** Monotonic token identifying the current thumbnail-loading batch (for cancellation). */
-let thumbnailRunId = 0;
+interface BrowserRecording {
+  name: string;
+  path: string;
+  size: number;
+  modifiedAt: number;
+}
+
+type BrowserEntry = { kind: 'print'; job: WebUIJobFile } | { kind: 'video'; video: BrowserRecording };
+let fileListRequestId = 0;
+let printFiles: WebUIJobFile[] = [];
+let videoFiles: BrowserRecording[] | null = null;
+let fileTab: 'print' | 'video' = 'print';
+let filePage = 0;
+let fileSessionContext: string | null = null;
+let videoListError = '';
+let activePage: AbortController | null = null;
+let activePreview: AbortController | null = null;
+let previewUrl: string | null = null;
+
+function stopPagePreload(): void {
+  activePage?.abort();
+  activePage = null;
+}
+
+function setPrinterFileHidden(id: string, hidden: boolean): void {
+  const element = $(id);
+  if (element) element.hidden = hidden;
+}
+
+function contextParams(): URLSearchParams {
+  return new URLSearchParams(fileSessionContext ? { contextId: fileSessionContext } : {});
+}
+
+function fileContentUrl(entry: BrowserEntry): string {
+  const params = contextParams();
+  params.set('kind', entry.kind);
+  params.set('path', entry.kind === 'print' ? entry.job.fileName : entry.video.path);
+  params.set('version', String(entry.kind === 'video' ? entry.video.modifiedAt : fileListRequestId));
+  return `/api/file-manager/browser/content?${params}`;
+}
+
+export function isPrinterReadyForStoredJob(printerState: string | undefined): boolean {
+  return printerState === 'Ready' || printerState === 'Completed' || printerState === 'Cancelled';
+}
+
+export function updateFilePrintAvailability(): void {
+  const button = document.querySelector<HTMLButtonElement>('#print-file-btn');
+  const modal = $('file-modal');
+  if (!button || !modal || modal.classList.contains('hidden')) return;
+
+  const ready = state.isConnected && isPrinterReadyForStoredJob(state.printerStatus?.printerState);
+  const deleting = document.querySelector<HTMLButtonElement>('#printer-file-delete')?.disabled;
+  button.disabled = !ready || !state.selectedFile || Boolean(deleting);
+  const status = $('printer-file-status');
+  if (status) status.textContent = ready ? '' : 'Printing is available when the printer is ready.';
+}
 
 export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
   if (state.authRequired && !state.authToken) {
@@ -105,8 +160,11 @@ export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
     void loadSpoolmanConfig();
   }
 
+  const context = getCurrentContextId();
+  const requestId = ++fileListRequestId;
   try {
     const result = await apiRequest<FileListResponse>(`/api/jobs/${source}`);
+    if (requestId !== fileListRequestId || context !== getCurrentContextId()) return;
 
     if (result.success && result.files) {
       state.jobMetadata.clear();
@@ -118,6 +176,7 @@ export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
       showToast('Failed to load files', 'error');
     }
   } catch (error) {
+    if (requestId !== fileListRequestId || context !== getCurrentContextId()) return;
     console.error('Failed to load files:', error);
     showToast('Failed to load files', 'error');
   }
@@ -132,30 +191,92 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
     return;
   }
 
-  title.textContent = source === 'recent' ? 'Recent Files' : 'Local Files';
+  title.textContent = source === 'recent' ? 'Recent Files' : 'Printer files';
+  const search = document.querySelector<HTMLInputElement>('#filter-printer-files');
+  if (search) search.value = '';
+  fileSessionContext = getCurrentContextId();
+  printFiles = files;
+  videoFiles = null;
+  videoListError = '';
+  fileTab = 'print';
+  filePage = 0;
+  closePrinterFileDetail();
+  setPrinterFileHidden('printer-file-tabs', source === 'recent');
+  showElement('file-modal');
+  renderPrinterFilePage();
+  search?.focus();
+}
 
-  fileList.innerHTML = '';
-  state.selectedFile = null;
+function renderPrinterFilePage(): void {
+  stopPagePreload();
+  const fileList = $('file-list');
+  const empty = $('printer-files-empty');
+  const search = document.querySelector<HTMLInputElement>('#filter-printer-files');
+  const size = document.querySelector<HTMLSelectElement>('#printer-files-page-size');
+  if (!fileList || !empty || !search || !size) return;
 
-  const printBtn = $('print-file-btn') as HTMLButtonElement | null;
-  if (printBtn) {
-    printBtn.disabled = true;
-  }
+  $('printer-files-tab')?.setAttribute('aria-pressed', String(fileTab === 'print'));
+  $('video-files-tab')?.setAttribute('aria-pressed', String(fileTab === 'video'));
 
-  files.forEach((file) => {
-    const item = document.createElement('div');
+  const query = search.value.trim().toLowerCase();
+  const entries: BrowserEntry[] = fileTab === 'print'
+    ? printFiles.filter((file) =>
+        file.fileName.toLowerCase().includes(query) || file.displayName?.toLowerCase().includes(query)
+      ).map((job) => ({ kind: 'print', job }))
+    : (videoFiles ?? []).filter((file) =>
+        file.name.toLowerCase().includes(query)
+      ).map((video) => ({ kind: 'video', video }));
+  const pageSize = Number(size.value);
+  const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+  filePage = Math.min(filePage, pageCount - 1);
+  const page = entries.slice(filePage * pageSize, (filePage + 1) * pageSize);
+  const previous = document.querySelector<HTMLButtonElement>('#printer-files-prev');
+  const next = document.querySelector<HTMLButtonElement>('#printer-files-next');
+  if (previous) previous.disabled = filePage === 0;
+  if (next) next.disabled = filePage >= pageCount - 1;
+  const pageIndicator = $('printer-files-page');
+  if (pageIndicator) pageIndicator.textContent = `Page ${filePage + 1} of ${pageCount} · ${entries.length} files`;
+
+  fileList.replaceChildren();
+  empty.hidden = page.length > 0;
+  empty.textContent = fileTab === 'video' && videoListError ? videoListError
+    : fileTab === 'video' && videoFiles === null ? 'Loading recordings…'
+    : query ? 'No matching files.'
+    : fileTab === 'video' ? 'No recordings found.' : 'No files found on this printer.';
+
+  const cards = page.map((entry) => {
+    if (entry.kind === 'video') {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'file-item';
+      const poster = document.createElement('span');
+      poster.className = 'file-thumbnail loading';
+      poster.textContent = 'Video';
+      const name = document.createElement('span');
+      name.className = 'file-name';
+      name.textContent = entry.video.name;
+      item.append(poster, name);
+      item.title = entry.video.name;
+      item.addEventListener('click', () => openPrinterFile(entry, poster));
+      fileList.appendChild(item);
+      return { entry, poster };
+    }
+
+    const file = entry.job;
+    const item = document.createElement('button');
+    item.type = 'button';
     item.className = 'file-item';
     item.dataset.filename = file.fileName;
 
-    const thumbnail = document.createElement('div');
+    const thumbnail = document.createElement('span');
     thumbnail.className = 'file-thumbnail loading';
     thumbnail.textContent = 'Loading…';
     item.appendChild(thumbnail);
 
-    const body = document.createElement('div');
+    const body = document.createElement('span');
     body.className = 'file-item-body';
 
-    const header = document.createElement('div');
+    const header = document.createElement('span');
     header.className = 'file-item-header';
 
     const name = document.createElement('span');
@@ -173,7 +294,7 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
 
     body.appendChild(header);
 
-    const meta = document.createElement('div');
+    const meta = document.createElement('span');
     meta.className = 'file-meta';
 
     const printingTimeLabel = formatJobPrintingTime(file.printingTime);
@@ -208,11 +329,11 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
     }
 
     if (isAD5XJobFile(file) && file.toolDatas.length > 0) {
-      const requirementSummary = document.createElement('div');
+      const requirementSummary = document.createElement('span');
       requirementSummary.className = 'file-material-requirements';
 
       file.toolDatas.forEach((tool) => {
-        const chip = document.createElement('div');
+        const chip = document.createElement('span');
         chip.className = 'material-chip';
 
         const swatch = document.createElement('span');
@@ -237,93 +358,247 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
 
     item.appendChild(body);
 
-    item.addEventListener('click', () => {
-      fileList.querySelectorAll('.file-item').forEach((el) => {
-        el.classList.remove('selected');
-      });
-      item.classList.add('selected');
-      state.selectedFile = file.fileName;
-
-      const button = $('print-file-btn') as HTMLButtonElement | null;
-      if (button) {
-        button.disabled = false;
-      }
-    });
-
+    item.title = file.displayName || file.fileName;
+    item.addEventListener('click', () => openPrinterFile(entry, thumbnail));
     fileList.appendChild(item);
+    return { entry, poster: thumbnail };
   });
 
-  showElement('file-modal');
-
-  // Lazily fetch preview thumbnails once the list is on screen. The run token lets an
-  // in-flight batch bail out when the modal is closed or a different list is opened.
-  void loadThumbnails(files, ++thumbnailRunId);
+  if (!cards.length || document.hidden) return;
+  activePage = new AbortController();
+  const { signal } = activePage;
+  // Yield a frame so navigation and the file names paint before preview requests.
+  requestAnimationFrame(() => {
+    if (!signal.aborted) void loadPrinterFilePage(cards, signal);
+  });
 }
 
 interface JobThumbnailResponse extends ApiResponse {
   thumbnail?: string | null;
 }
 
-/**
- * Sequentially request a preview thumbnail for each file and paint it into the matching
- * card. Requests are serialized (one in flight at a time) to stay gentle on the printer's
- * single connection; the server caches results per printer so re-opening the dialog is
- * instant. Aborts as soon as `runId` no longer matches the active batch.
- */
-async function loadThumbnails(files: WebUIJobFile[], runId: number): Promise<void> {
-  for (const file of files) {
-    if (runId !== thumbnailRunId) {
-      return;
+async function fetchPrinterFileThumbnail(entry: BrowserEntry, signal: AbortSignal): Promise<string | null> {
+  const params = contextParams();
+  if (entry.kind === 'print') params.set('filename', entry.job.fileName);
+  else params.set('path', entry.video.path);
+  const endpoint = entry.kind === 'print'
+    ? '/api/jobs/thumbnail' : '/api/file-manager/browser/video-thumbnail';
+  try {
+    const { success, thumbnail } = await apiRequest<JobThumbnailResponse>(
+      `${endpoint}?${params}`, { signal }
+    );
+    if (success && thumbnail && thumbnail.length <= 1_400_000) {
+      return thumbnail.startsWith('data:image/') ? thumbnail : `data:image/png;base64,${thumbnail}`;
     }
+  } catch {
+    // Keep the placeholder if the printer has no thumbnail.
+  }
+  return null;
+}
 
-    let thumbnail: string | null = null;
+async function loadPrinterFilePage(
+  cards: { entry: BrowserEntry; poster: HTMLElement }[],
+  signal: AbortSignal
+): Promise<void> {
+  for (const { entry, poster } of cards) {
+    if (signal.aborted) return;
+    const thumbnail = await fetchPrinterFileThumbnail(entry, signal);
+    if (signal.aborted) return;
+
+    poster.classList.remove('loading');
+    const label = entry.kind === 'video' ? 'Video' : 'Print';
+    poster.textContent = label;
+    if (thumbnail) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.src = thumbnail;
+      poster.replaceChildren(image);
+      try {
+        await image.decode();
+      } catch {
+        poster.textContent = label;
+      }
+    }
+  }
+
+  const urls = new Set(cards.filter(({ entry }) =>
+    entry.kind === 'print' || entry.video.size <= PRINTER_FILE_PREFETCH_LIMIT
+  ).map(({ entry }) => fileContentUrl(entry)));
+  for (const url of urls) {
+    if (signal.aborted) return;
     try {
-      const result = await apiRequest<JobThumbnailResponse>(
-        `/api/jobs/thumbnail?filename=${encodeURIComponent(file.fileName)}`
-      );
-      thumbnail = result.success ? result.thumbnail ?? null : null;
-    } catch (error) {
-      console.error(`Failed to load thumbnail for ${file.fileName}:`, error);
+      if (!(await preloadPrinterFile(url, signal, urls))) return;
+    } catch {
+      if (signal.aborted) return;
     }
-
-    if (runId !== thumbnailRunId) {
-      return;
-    }
-
-    applyThumbnail(file.fileName, thumbnail);
   }
 }
 
-/** Replace a card's loading placeholder with the fetched image or a "No Preview" note. */
-function applyThumbnail(fileName: string, thumbnail: string | null): void {
-  const fileList = $('file-list');
-  if (!fileList) {
+function closePrinterFileDetail(): void {
+  activePreview?.abort();
+  activePreview = null;
+  const video = document.querySelector<HTMLVideoElement>('#printer-file-video');
+  if (video?.hasAttribute('src')) {
+    video.removeAttribute('src');
+    video.load();
+  }
+  video?.removeAttribute('poster');
+  const download = $('printer-file-download');
+  download?.removeAttribute('href');
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  $('printer-file-preview')?.replaceChildren();
+  state.selectedFile = null;
+  setPrinterFileHidden('printer-file-detail', true);
+  setPrinterFileHidden('printer-file-actions', true);
+  setPrinterFileHidden('printer-files-grid', false);
+}
+
+async function deletePrinterFile(entry: BrowserEntry, signal: AbortSignal): Promise<void> {
+  const button = document.querySelector<HTMLButtonElement>('#printer-file-delete');
+  const path = entry.kind === 'print' ? entry.job.fileName : entry.video.path;
+  const name = entry.kind === 'print' ? entry.job.fileName : entry.video.name;
+  if (!button || button.disabled || !window.confirm(`Permanently delete “${name}” from the printer?`)) return;
+
+  const contextId = fileSessionContext;
+  const contentUrl = fileContentUrl(entry);
+  button.disabled = true;
+  updateFilePrintAvailability();
+  try {
+    const result = await apiRequest<ApiResponse>('/api/file-manager/browser/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contextId, kind: entry.kind, path }),
+    });
+    if (!result.success) throw new Error(result.error || 'Could not delete the file.');
+    forgetCachedPrinterFile(contentUrl);
+    if (contextId !== fileSessionContext || $('file-modal')?.classList.contains('hidden')) return;
+
+    if (entry.kind === 'print') {
+      printFiles = printFiles.filter((file) => file.fileName !== path);
+      state.jobMetadata.delete(path);
+    } else {
+      videoFiles = videoFiles?.filter((file) => file.path !== path) ?? null;
+    }
+    if (!signal.aborted) closePrinterFileDetail();
+    if (!$('printer-files-grid')?.hidden) renderPrinterFilePage();
+    showToast('File deleted from the printer', 'success');
+  } catch (error) {
+    if (!signal.aborted) {
+      const message = error instanceof Error ? error.message : 'Could not delete the file.';
+      showToast(message, 'error');
+    }
+  } finally {
+    if (!signal.aborted) {
+      button.disabled = false;
+      updateFilePrintAvailability();
+    }
+  }
+}
+
+function openPrinterFile(entry: BrowserEntry, poster: HTMLElement): void {
+  stopPagePreload();
+  closePrinterFileDetail();
+  setPrinterFileHidden('printer-files-grid', true);
+  setPrinterFileHidden('printer-file-detail', false);
+
+  const name = entry.kind === 'print' ? entry.job.displayName || entry.job.fileName : entry.video.name;
+  const title = $('printer-file-name');
+  const error = $('printer-file-error');
+  const download = document.querySelector<HTMLAnchorElement>('#printer-file-download');
+  const video = document.querySelector<HTMLVideoElement>('#printer-file-video');
+  if (!title || !error || !download || !video) return;
+  title.textContent = name;
+  error.textContent = '';
+  video.hidden = entry.kind !== 'video';
+  download.hidden = true;
+  setPrinterFileHidden('printer-file-actions', entry.kind !== 'print');
+  if (entry.kind === 'print') {
+    state.selectedFile = entry.job.fileName;
+    download.download = entry.job.fileName;
+  }
+  $('printer-file-back')?.focus();
+
+  activePreview = new AbortController();
+  const { signal } = activePreview;
+  const deleteButton = document.querySelector<HTMLButtonElement>('#printer-file-delete');
+  if (deleteButton) {
+    deleteButton.disabled = false;
+    deleteButton.onclick = () => void deletePrinterFile(entry, signal);
+  }
+  updateFilePrintAvailability();
+  const renderThumb = (thumbnail: string): void => {
+    if (entry.kind === 'video') {
+      video.poster = thumbnail;
+    } else {
+      const image = document.createElement('img');
+      image.alt = 'Print preview';
+      image.src = thumbnail;
+      $('printer-file-preview')?.appendChild(image);
+    }
+  };
+  const thumbnail = poster.querySelector('img')?.getAttribute('src');
+  if (thumbnail) renderThumb(thumbnail);
+  else {
+    void fetchPrinterFileThumbnail(entry, signal).then((image) => {
+      if (image && !signal.aborted) renderThumb(image);
+    });
+  }
+
+  const contentUrl = fileContentUrl(entry);
+  const cached = getCachedPrinterFile(contentUrl);
+  const attach = (url: string): void => {
+    if (entry.kind === 'video') video.src = url;
+    else {
+      download.href = url;
+      download.hidden = false;
+    }
+  };
+  if (cached) {
+    previewUrl = URL.createObjectURL(cached);
+    attach(previewUrl);
     return;
   }
 
-  const item = Array.from(fileList.querySelectorAll<HTMLElement>('.file-item')).find(
-    (el) => el.dataset.filename === fileName
-  );
-  const slot = item?.querySelector<HTMLElement>('.file-thumbnail');
-  if (!slot) {
-    return;
-  }
+  void apiRequest<ApiResponse>('/api/file-manager/browser/session', { method: 'POST', signal })
+    .then(async (result) => {
+      if (signal.aborted) return;
+      if (!result.success) throw new Error('File session failed');
+      if (entry.kind === 'print') {
+        const response = await fetch(contentUrl, { method: 'HEAD', signal, cache: 'no-store' });
+        if (!response.ok) throw new Error('File is unavailable');
+      }
+      if (!signal.aborted) attach(contentUrl);
+    }).catch(() => {
+      if (!signal.aborted) {
+        download.hidden = true;
+        error.textContent = entry.kind === 'video'
+          ? 'Recording playback is unavailable. Check the printer’s SSH settings.'
+          : 'File download is unavailable. Check the printer’s SSH settings.';
+      }
+    });
+}
 
-  slot.classList.remove('loading');
+async function selectPrinterFileTab(tab: 'print' | 'video'): Promise<void> {
+  fileTab = tab;
+  filePage = 0;
+  renderPrinterFilePage();
+  if (tab !== 'video' || videoFiles !== null) return;
 
-  if (thumbnail) {
-    const image = document.createElement('img');
-    image.src = thumbnail.startsWith('data:image/')
-      ? thumbnail
-      : `data:image/png;base64,${thumbnail}`;
-    image.alt = fileName;
-    slot.textContent = '';
-    slot.appendChild(image);
-    slot.classList.add('has-image');
-  } else {
-    slot.textContent = 'No Preview';
-    slot.classList.add('no-preview');
+  const context = fileSessionContext;
+  const requestId = fileListRequestId;
+  try {
+    const result = await apiRequest<ApiResponse & { files?: BrowserRecording[] }>(
+      `/api/file-manager/browser/videos?${contextParams()}`
+    );
+    if (context !== fileSessionContext || requestId !== fileListRequestId) return;
+    videoFiles = result.success ? result.files ?? [] : null;
+    videoListError = result.success ? '' : 'Could not read recordings. Check the printer’s SSH settings.';
+  } catch {
+    if (requestId !== fileListRequestId) return;
+    videoListError = 'Could not read recordings. Check the printer’s SSH settings.';
   }
+  if (fileTab === 'video') renderPrinterFilePage();
 }
 
 export function showTemperatureDialog(target: TemperatureTarget): void {
@@ -391,6 +666,53 @@ export async function setTemperature(): Promise<void> {
 export function setupDialogEventHandlers(handlers: DialogHandlers = {}): void {
   dialogHandlers = handlers;
 
+  const resetPage = (): void => {
+    filePage = 0;
+    renderPrinterFilePage();
+  };
+  $('filter-printer-files')?.addEventListener('input', resetPage);
+  $('printer-files-page-size')?.addEventListener('change', resetPage);
+  $('printer-files-prev')?.addEventListener('click', () => {
+    filePage = Math.max(0, filePage - 1);
+    renderPrinterFilePage();
+  });
+  $('printer-files-next')?.addEventListener('click', () => {
+    filePage++;
+    renderPrinterFilePage();
+  });
+  $('printer-files-tab')?.addEventListener('click', () => void selectPrinterFileTab('print'));
+  $('video-files-tab')?.addEventListener('click', () => void selectPrinterFileTab('video'));
+  $('printer-file-back')?.addEventListener('click', () => {
+    closePrinterFileDetail();
+    renderPrinterFilePage();
+  });
+  $('printer-file-video')?.addEventListener('error', () => {
+    const error = $('printer-file-error');
+    if (error) error.textContent = 'This recording could not be played in this browser.';
+  });
+  document.addEventListener('keydown', (event) => {
+    const modal = $('file-modal');
+    if (event.key === 'Escape' && modal && !modal.classList.contains('hidden') && !isMaterialMatchingVisible()) {
+      const detail = $('printer-file-detail');
+      if (detail && !detail.hidden) {
+        closePrinterFileDetail();
+        renderPrinterFilePage();
+      } else {
+        closeFileModal();
+      }
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopPagePreload();
+    } else if (!$('file-modal')?.classList.contains('hidden') && !$('printer-files-grid')?.hidden) {
+      renderPrinterFilePage();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    closeFileModal();
+    clearPrinterFileCache();
+  });
   const closeModalBtn = $('close-modal');
   const printFileBtn = $('print-file-btn');
 
@@ -439,11 +761,15 @@ export function setupDialogEventHandlers(handlers: DialogHandlers = {}): void {
   });
 }
 
-function closeFileModal(): void {
+export function closeFileModal(): void {
+  fileListRequestId++;
   hideElement('file-modal');
   state.selectedFile = null;
-  // Cancel any in-flight thumbnail batch for the now-closed list.
-  thumbnailRunId++;
+  stopPagePreload();
+  closePrinterFileDetail();
+  $('file-list')?.replaceChildren();
+  printFiles = [];
+  videoFiles = null;
 
   if (isMaterialMatchingVisible()) {
     dialogHandlers.onMaterialMatchingClosed?.();

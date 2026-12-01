@@ -24,6 +24,7 @@
  * - FileManagerTarget: printer identity required for operations
  */
 
+import type { Readable } from 'node:stream';
 import * as zlib from 'zlib';
 import type { SFTPWrapper } from 'ssh2';
 import type {
@@ -80,6 +81,29 @@ const FAMILY_PROFILES: Partial<Record<PrinterModelType, FamilyProfile>> = {
 /** Extensions surfaced in listings (lowercase, with dot). */
 const PRINTABLE_EXTENSIONS = new Set<string>(PRINTABLE_FILE_EXTENSIONS);
 
+const VIDEO_TYPES: ReadonlyMap<string, string> = new Map([
+  ['.mp4', 'video/mp4'],
+  ['.m4v', 'video/mp4'],
+  ['.mov', 'video/quicktime'],
+  ['.webm', 'video/webm'],
+  ['.avi', 'video/x-msvideo'],
+]);
+const RECORDING_DIRECTORY = /video|record|time[-_ ]?lapse|camera/i;
+
+interface BrowserRecording {
+  readonly name: string;
+  readonly path: string;
+  readonly size: number;
+  readonly modifiedAt: number;
+}
+
+interface BrowserFile {
+  readonly name: string;
+  readonly size: number;
+  readonly mediaType: string | undefined;
+  readonly stream: (start: number, end: number) => Readable;
+}
+
 /** Filesystem types that are never USB drives. */
 const NON_USB_FS_TYPES = new Set([
   'proc',
@@ -113,6 +137,25 @@ interface SftpDirEntry {
 function sftpReaddir(sftp: SFTPWrapper, dir: string): Promise<SftpDirEntry[]> {
   return new Promise((resolve, reject) => {
     sftp.readdir(dir, (err, list) => (err ? reject(err) : resolve(list as unknown as SftpDirEntry[])));
+  });
+}
+
+function sftpFileSize(sftp: SFTPWrapper, path: string): Promise<number | null> {
+  return new Promise((resolve, reject) => {
+    sftp.lstat(path, (err, stats) => {
+      if (err) {
+        if ((err as Error & { code?: number }).code === 2) resolve(null);
+        else reject(err);
+      } else {
+        resolve(stats.isFile() ? stats.size : null);
+      }
+    });
+  });
+}
+
+function sftpRealPath(sftp: SFTPWrapper, path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    sftp.realpath(path, (err, resolved) => (err ? reject(err) : resolve(resolved)));
   });
 }
 
@@ -529,6 +572,123 @@ export class FileManagerService {
    *               root (internal root, the sole USB mount, or a synthetic
    *               listing of mounts when several USB drives are present).
    */
+  /** Recordings may be in the internal root or a recording directory below it. */
+  public async listBrowserRecordings(target: FileManagerTarget): Promise<BrowserRecording[]> {
+    const { internalRoot } = this.getProfile(target);
+    const sftp = await this.getSftp(target);
+    const recordings: BrowserRecording[] = [];
+
+    const scan = async (relative: string, depth: number): Promise<void> => {
+      const directory = relative ? joinRemote(internalRoot, relative) : internalRoot;
+      const entries = await sftpReaddir(sftp, directory);
+      for (const { filename, longname, attrs } of entries) {
+        if (!isSafeFileName(filename)) continue;
+        const path = relative ? joinRemote(relative, filename) : filename;
+        if (longname.startsWith('-') && VIDEO_TYPES.has(fileExtension(filename))) {
+          recordings.push({ name: filename, path, size: attrs.size, modifiedAt: attrs.mtime });
+        } else if (
+          longname.startsWith('d') &&
+          depth < 3 &&
+          (depth > 0 || RECORDING_DIRECTORY.test(filename))
+        ) {
+          await scan(path, depth + 1);
+        }
+      }
+    };
+
+    await scan('', 0);
+    return recordings.sort((left, right) => right.modifiedAt - left.modifiedAt ||
+      left.name.localeCompare(right.name));
+  }
+
+  private async resolveBrowserPath(
+    sftp: SFTPWrapper,
+    root: string,
+    relative: string,
+    video: boolean
+  ): Promise<string> {
+    const parts = relative.split('/');
+    const name = parts.at(-1) ?? '';
+    if (
+      !parts.every(isSafeFileName) ||
+      (video
+        ? parts.length > 4 ||
+          (parts.length > 1 && !RECORDING_DIRECTORY.test(parts[0])) ||
+          !VIDEO_TYPES.has(fileExtension(name))
+        : parts.length !== 1 || !isPrintableFile(name))
+    ) {
+      throw new RangeError('Invalid printer file path');
+    }
+
+    const canonicalRoot = await sftpRealPath(sftp, root);
+    const path = joinRemote(canonicalRoot, relative);
+    const canonicalDirectory = await sftpRealPath(sftp, dirName(path));
+    if (canonicalDirectory !== dirName(path)) {
+      throw new RangeError('Invalid printer file path');
+    }
+    return path;
+  }
+
+  public async openBrowserFile(
+    target: FileManagerTarget,
+    relative: string,
+    video: boolean
+  ): Promise<BrowserFile | null> {
+    const { internalRoot } = this.getProfile(target);
+    const sftp = await this.getSftp(target);
+    const path = await this.resolveBrowserPath(sftp, internalRoot, relative, video);
+    const size = await sftpFileSize(sftp, path);
+    if (size === null) return null;
+
+    const name = baseName(path);
+    return {
+      name,
+      size,
+      mediaType: video ? VIDEO_TYPES.get(fileExtension(name)) : undefined,
+      stream: (start, end) => sftp.createReadStream(path, { start, end }),
+    };
+  }
+
+  public async deleteBrowserFile(
+    target: FileManagerTarget,
+    relative: string,
+    video: boolean
+  ): Promise<boolean> {
+    const profile = this.getProfile(target);
+    const sftp = await this.getSftp(target);
+    const path = await this.resolveBrowserPath(sftp, profile.internalRoot, relative, video);
+    if ((await sftpFileSize(sftp, path)) === null) return false;
+
+    await sftpUnlink(sftp, path);
+    if (!video) {
+      const name = baseName(path);
+      await this.deleteSidecarThumbnails(sftp, profile, name);
+      await getThumbnailCacheService().invalidate(target.serialNumber, name).catch((error) => {
+        console.warn('[FileManager] Could not invalidate deleted file thumbnail:', errorMessage(error));
+      });
+    }
+    return true;
+  }
+
+  public async getBrowserRecordingThumbnail(
+    target: FileManagerTarget,
+    relative: string
+  ): Promise<{ data: string; type: string } | null> {
+    const { internalRoot } = this.getProfile(target);
+    const sftp = await this.getSftp(target);
+    const path = await this.resolveBrowserPath(sftp, internalRoot, relative, true);
+    const stem = path.slice(0, -fileExtension(path).length);
+    for (const [extension, type] of [['.jpg', 'image/jpeg'], ['.png', 'image/png']]) {
+      const sidecar = stem + extension;
+      const size = await sftpFileSize(sftp, sidecar);
+      if (size && size <= MAX_EMBEDDED_THUMBNAIL_BYTES) {
+        const data = await sftpReadRange(sftp, sidecar, 0, size);
+        return { data: data.toString('base64'), type };
+      }
+    }
+    return null;
+  }
+
   public async listFiles(
     target: FileManagerTarget,
     storage: FileManagerStorageKind,

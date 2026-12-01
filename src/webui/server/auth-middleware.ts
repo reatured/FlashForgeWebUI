@@ -30,6 +30,9 @@ export interface AuthenticatedRequest extends Request {
   };
 }
 
+export const PRINTER_FILE_CONTENT_PATH = '/file-manager/browser/content';
+export const PRINTER_FILE_COOKIE = 'webui-printer-file';
+
 /**
  * Authentication middleware factory
  */
@@ -47,7 +50,13 @@ export function createAuthMiddleware() {
     }
 
     const authHeader = req.headers.authorization;
-    const token = authManager.extractTokenFromHeader(authHeader);
+    // Native downloads and video range requests cannot attach a Bearer header.
+    const fileCookie = req.path === PRINTER_FILE_CONTENT_PATH
+      ? req.headers.cookie?.split(';').map((part) => part.trim())
+        .find((part) => part.startsWith(`${PRINTER_FILE_COOKIE}=`))
+        ?.slice(PRINTER_FILE_COOKIE.length + 1)
+      : undefined;
+    const token = authManager.extractTokenFromHeader(authHeader) ?? fileCookie;
 
     if (!token) {
       const response: StandardAPIResponse = {

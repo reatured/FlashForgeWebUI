@@ -8,17 +8,17 @@ import { createComponentElement } from './WebUIComponentRegistry.js';
 export class WebUIMobileLayoutManager {
   private container: HTMLElement | null = null;
   private readonly componentOrder = [
-    'camera',
     'job-progress',
-    'controls',
-    'printer-state',
+    'job-details',
     'temp-control',
     'creator5-temperature',
+    'printer-state',
+    'camera',
+    'controls',
+    'model-preview',
+    'filtration-tvoc',
     'spoolman-tracker',
     'ifs-station',
-    'model-preview',
-    'job-details',
-    'filtration-tvoc',
   ];
 
   constructor(private readonly containerSelector: string) {}

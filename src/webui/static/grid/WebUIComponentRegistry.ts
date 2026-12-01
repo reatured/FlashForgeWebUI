@@ -22,79 +22,79 @@ const COMPONENT_DEFINITIONS: Record<string, WebUIComponentDefinition> = {
   camera: {
     id: 'camera',
     displayName: 'Camera View',
-    defaultSize: { w: 6, h: 6 },
+    defaultSize: { w: 5, h: 4 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 0 },
+    defaultPosition: { x: 0, y: 3 },
   },
   controls: {
     id: 'controls',
     displayName: 'Controls',
-    defaultSize: { w: 6, h: 4 },
+    defaultSize: { w: 4, h: 4 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 6, y: 0 },
+    defaultPosition: { x: 5, y: 3 },
   },
   'model-preview': {
     id: 'model-preview',
     displayName: 'Model Preview',
-    defaultSize: { w: 6, h: 2 },
+    defaultSize: { w: 3, h: 2 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 6, y: 4 },
+    defaultPosition: { x: 9, y: 3 },
   },
   'printer-state': {
     id: 'printer-state',
     displayName: 'Printer State',
     defaultSize: { w: 3, h: 2 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 6 },
+    defaultPosition: { x: 9, y: 5 },
   },
   'temp-control': {
     id: 'temp-control',
     displayName: 'Temperature Control',
-    defaultSize: { w: 3, h: 2 },
+    defaultSize: { w: 3, h: 3 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 3, y: 6 },
+    defaultPosition: { x: 9, y: 0 },
   },
   'creator5-temperature': {
     id: 'creator5-temperature',
     displayName: 'Temperature (Multi-tool)',
-    defaultSize: { w: 3, h: 4 },
+    defaultSize: { w: 4, h: 4 },
     minSize: { w: 2, h: 3 },
-    defaultPosition: { x: 3, y: 6 },
+    defaultPosition: { x: 8, y: 7 },
   },
   'filtration-tvoc': {
     id: 'filtration-tvoc',
     displayName: 'Filtration & TVOC',
     defaultSize: { w: 3, h: 2 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 8 },
+    defaultPosition: { x: 0, y: 7 },
   },
   'job-progress': {
     id: 'job-progress',
     displayName: 'Job Progress',
-    defaultSize: { w: 6, h: 2 },
+    defaultSize: { w: 5, h: 3 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 6, y: 6 },
+    defaultPosition: { x: 0, y: 0 },
   },
   'job-details': {
     id: 'job-details',
     displayName: 'Job Details',
-    defaultSize: { w: 6, h: 3 },
+    defaultSize: { w: 4, h: 3 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 6, y: 8 },
+    defaultPosition: { x: 5, y: 0 },
   },
   'spoolman-tracker': {
     id: 'spoolman-tracker',
     displayName: 'Spoolman Tracker',
-    defaultSize: { w: 3, h: 2 },
+    defaultSize: { w: 5, h: 2 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 3, y: 8 },
+    defaultPosition: { x: 3, y: 7 },
   },
   'ifs-station': {
     id: 'ifs-station',
     displayName: 'Material Station',
-    defaultSize: { w: 4, h: 3 },
+    defaultSize: { w: 8, h: 4 },
     minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 11 },
+    defaultPosition: { x: 0, y: 9 },
   },
 };
 
@@ -103,7 +103,10 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
     id: 'camera',
     html: `
       <div class="panel panel-camera" id="camera-panel">
-        <div class="panel-header">Camera</div>
+        <div class="panel-header camera-panel-header">
+          <span>Camera</span>
+          <button class="secondary-btn camera-expand" type="button" data-camera-expand aria-haspopup="dialog" aria-controls="camera-dialog">Full screen</button>
+        </div>
         <div class="panel-content camera-panel-content" id="camera-container">
           <div id="camera-placeholder" class="no-camera">Camera Unavailable</div>
           <div id="camera-fps-overlay" class="camera-fps-overlay hidden">-- FPS</div>
@@ -134,7 +137,7 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <button id="btn-start-recent" class="control-btn">Recent Files</button>
           </div>
           <div class="btn-row">
-            <button id="btn-start-local" class="control-btn">Local Files</button>
+            <button id="btn-start-local" class="control-btn" aria-haspopup="dialog" aria-controls="file-modal">Printer files</button>
             <button id="btn-refresh" class="control-btn">Refresh Status</button>
           </div>
           <div class="btn-row">
@@ -184,14 +187,14 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
         <div class="panel-header">Temperature Control</div>
         <div class="panel-content">
           <div class="temp-row">
-            <span>Bed: <span id="bed-temp">--°C / --°C</span></span>
+            <div class="temp-reading"><span>Bed</span><strong id="bed-temp">--°C / --°C</strong></div>
             <div class="temp-buttons">
               <button id="btn-bed-set" class="temp-btn">Set</button>
               <button id="btn-bed-off" class="temp-btn">Off</button>
             </div>
           </div>
           <div class="temp-row">
-            <span>Extruder: <span id="extruder-temp">--°C / --°C</span></span>
+            <div class="temp-reading"><span>Nozzle</span><strong id="extruder-temp">--°C / --°C</strong></div>
             <div class="temp-buttons">
               <button id="btn-extruder-set" class="temp-btn">Set</button>
               <button id="btn-extruder-off" class="temp-btn">Off</button>
@@ -259,14 +262,13 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
         <div class="panel-header">Job Progress</div>
         <div class="panel-content">
           <div class="job-row">
-            <span>Current Job:</span>
             <span id="current-job">No active job</span>
           </div>
           <div class="progress-row">
-            <span>Progress:</span>
+            <span>Print completion</span>
             <span id="progress-percentage">0%</span>
           </div>
-          <progress id="progress-bar" value="0" max="100"></progress>
+          <progress aria-label="Print completion" id="progress-bar" value="0" max="100"></progress>
         </div>
       </div>
     `,
@@ -278,23 +280,23 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
         <div class="panel-header">Job Details</div>
         <div class="panel-content">
           <div class="detail-row">
-            <span>Layer:</span>
+            <span>Layer</span>
             <span id="layer-info">-- / --</span>
           </div>
           <div class="detail-row">
-            <span>Job time:</span>
+            <span>Elapsed</span>
             <span id="elapsed-time">--:--</span>
           </div>
           <div class="detail-row">
-            <span>Eta:</span>
-            <span id="time-remaining">--:--</span>
+            <span id="remaining-time-label">Remaining</span>
+            <span id="time-remaining">—</span>
           </div>
           <div class="detail-row">
-            <span>Weight:</span>
+            <span>Weight</span>
             <span id="job-weight">--</span>
           </div>
           <div class="detail-row">
-            <span>Length:</span>
+            <span>Length</span>
             <span id="job-length">--</span>
           </div>
         </div>
@@ -390,17 +392,17 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
 };
 
 const DEFAULT_LAYOUT_COMPONENTS: WebUIComponentLayoutMap = {
-  camera: { x: 0, y: 0, w: 6, h: 6 },
-  controls: { x: 6, y: 0, w: 6, h: 4 },
-  'model-preview': { x: 6, y: 4, w: 6, h: 2 },
-  'printer-state': { x: 0, y: 6, w: 3, h: 2 },
-  'temp-control': { x: 3, y: 6, w: 3, h: 2 },
-  'creator5-temperature': { x: 3, y: 6, w: 3, h: 4 },
-  'job-progress': { x: 6, y: 6, w: 6, h: 2 },
-  'filtration-tvoc': { x: 0, y: 8, w: 3, h: 2 },
-  'spoolman-tracker': { x: 3, y: 8, w: 3, h: 2 },
-  'job-details': { x: 6, y: 8, w: 6, h: 3 },
-  'ifs-station': { x: 0, y: 11, w: 4, h: 3 },
+  camera: { x: 0, y: 3, w: 5, h: 4 },
+  controls: { x: 5, y: 3, w: 4, h: 4 },
+  'model-preview': { x: 9, y: 3, w: 3, h: 2 },
+  'printer-state': { x: 9, y: 5, w: 3, h: 2 },
+  'temp-control': { x: 9, y: 0, w: 3, h: 3 },
+  'creator5-temperature': { x: 8, y: 7, w: 4, h: 4 },
+  'filtration-tvoc': { x: 0, y: 7, w: 3, h: 2 },
+  'job-progress': { x: 0, y: 0, w: 5, h: 3 },
+  'job-details': { x: 5, y: 0, w: 4, h: 3 },
+  'spoolman-tracker': { x: 3, y: 7, w: 5, h: 2 },
+  'ifs-station': { x: 0, y: 9, w: 8, h: 4 },
 };
 
 const COMPONENT_IDS = Object.keys(COMPONENT_DEFINITIONS);
