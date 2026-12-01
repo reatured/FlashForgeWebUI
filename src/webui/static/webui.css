@@ -4263,24 +4263,6 @@ body {
   object-fit: contain !important;
 }
 
-.printer-file-search {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 14px;
-  color: var(--text-color-secondary);
-  font-size: 13px;
-}
-
-.printer-file-search input {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--dark-bg);
-  color: var(--text-color);
-  font: inherit;
-}
-
 .file-item {
   width: 100%;
   font: inherit;
@@ -4314,4 +4296,126 @@ body {
 
 #printer-state-panel .state-row {
   font-size: 13px;
+}
+
+.printer-files-modal {
+  width: min(950px, 96vw);
+  max-width: none;
+}
+
+.printer-files-modal [hidden] {
+  display: none;
+}
+
+.printer-file-toolbar,
+.printer-file-tabs,
+.printer-file-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.printer-file-toolbar {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.printer-file-tabs [aria-pressed="true"] {
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+#filter-printer-files,
+#printer-files-page-size {
+  padding: 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--dark-bg);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.printer-files-modal .secondary-btn,
+.printer-file-pagination {
+  font-size: 13px;
+}
+
+.printer-files-modal .secondary-btn {
+  padding: 6px 10px;
+}
+
+.printer-file-pagination {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.printer-file-pagination label {
+  margin-right: auto;
+}
+
+#file-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(167px, 100%), 1fr));
+  max-height: 46vh;
+  overflow: auto;
+  padding: 2px;
+}
+
+#file-list .file-item {
+  min-width: 0;
+  gap: 8px;
+  padding: 6px;
+  font-size: 12px;
+}
+
+#file-list .file-thumbnail {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  font-size: 10px;
+}
+
+#file-list .file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#file-list .file-item-body {
+  gap: 4px;
+}
+
+#printer-file-detail h3 {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+#printer-file-video {
+  width: 100%;
+  max-height: 55vh;
+  background: #101414;
+}
+
+#printer-file-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 35vh;
+  margin-bottom: 12px;
+}
+
+#printer-file-download:not([hidden]) {
+  display: inline-block;
+  text-decoration: none;
+}
+
+#printer-file-error {
+  margin-top: 8px;
+  color: var(--text-color-secondary);
+}
+
+.printer-file-pagination button:disabled {
+  opacity: .5;
+  cursor: default;
 }

@@ -241,20 +241,45 @@
 
       <!-- File Selection Modal -->
       <div id="file-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-content">
+        <div class="modal-content printer-files-modal">
           <div class="modal-header">
             <h2 id="modal-title">Select File</h2>
             <button id="close-modal" class="close-btn" type="button" aria-label="Close file list">&times;</button>
           </div>
           <div class="modal-body">
-            <label class="printer-file-search" for="filter-printer-files">
-              <span>Filter by filename</span>
-              <input id="filter-printer-files" type="search" autocomplete="off">
-            </label>
-            <p id="printer-files-empty" role="status" hidden></p>
-            <div id="file-list" class="file-list"></div>
+            <div id="printer-files-grid">
+              <div class="printer-file-toolbar">
+                <div id="printer-file-tabs" class="printer-file-tabs" role="group" aria-label="File type">
+                  <button id="printer-files-tab" class="secondary-btn" type="button" aria-pressed="true">Printer files</button>
+                  <button id="video-files-tab" class="secondary-btn" type="button" aria-pressed="false">Video files</button>
+                </div>
+                <input id="filter-printer-files" type="search" aria-label="Filter by filename" placeholder="Filter by filename" autocomplete="off">
+              </div>
+              <p id="printer-files-empty" role="status" hidden></p>
+              <div id="file-list" class="file-list"></div>
+              <div class="printer-file-pagination">
+                <label>Per page
+                  <select id="printer-files-page-size">
+                    <option selected>10</option>
+                    <option>25</option>
+                    <option>50</option>
+                  </select>
+                </label>
+                <button id="printer-files-prev" class="secondary-btn" type="button">Previous</button>
+                <span id="printer-files-page" role="status"></span>
+                <button id="printer-files-next" class="secondary-btn" type="button">Next</button>
+              </div>
+            </div>
+            <div id="printer-file-detail" hidden>
+              <button id="printer-file-back" class="secondary-btn" type="button">Back to files</button>
+              <h3 id="printer-file-name"></h3>
+              <div id="printer-file-preview"></div>
+              <video id="printer-file-video" controls playsinline preload="auto" hidden></video>
+              <a id="printer-file-download" class="secondary-btn" download hidden>Download file</a>
+              <p id="printer-file-error" role="status"></p>
+            </div>
           </div>
-          <div class="modal-footer">
+          <div id="printer-file-actions" class="modal-footer" hidden>
             <label class="checkbox-label">
               <input type="checkbox" id="auto-level">
               <span>Auto Level</span>
