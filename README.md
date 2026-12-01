@@ -137,7 +137,7 @@ FlashForge WebUI supports a wide range of FlashForge printers through its adapta
   <h3>Pre-built Binaries</h3>
 </div>
 
-Download the appropriate binary for your platform from the [Releases](https://github.com/Parallel-7/FlashForgeWebUI/releases) page:
+Download the Apple Silicon binary from the [Releases](https://github.com/Parallel-7/FlashForgeWebUI/releases) page. Releases build macOS ARM64 by default; Windows, Intel macOS, and Linux builds are produced only when the release workflow is dispatched with `include_other_platforms` enabled.
 
 <div align="center">
 

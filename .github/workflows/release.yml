@@ -11,49 +11,45 @@ on:
         description: 'Is this a Pre-Release?'
         type: boolean
         default: false
+      include_other_platforms:
+        description: 'Also build Windows, Linux, and Intel macOS?'
+        type: boolean
+        default: false
 
 jobs:
+  select_platforms:
+    name: Select build platforms
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - name: Select platforms
+        id: select
+        shell: bash
+        run: |
+          # Apple Silicon is the primary target. Other platforms are opt-in.
+          if [[ "${{ inputs.include_other_platforms }}" == "true" ]]; then
+            include='[
+              {"os":"macos-latest","platform":"mac","arch":"arm64","output":"flashforge-webui-macos-arm64.bin"},
+              {"os":"windows-latest","platform":"win","arch":"x64","output":"flashforge-webui-win-x64.exe"},
+              {"os":"macos-15-intel","platform":"mac","arch":"x64","output":"flashforge-webui-macos-x64.bin"},
+              {"os":"ubuntu-latest","platform":"linux","arch":"x64","output":"flashforge-webui-linux-x64.bin"},
+              {"os":"ubuntu-24.04-arm","platform":"linux","arch":"arm64","output":"flashforge-webui-linux-arm64.bin"},
+              {"os":"ubuntu-latest","platform":"linux","arch":"armv7","output":"flashforge-webui-linux-armv7.bin"}
+            ]'
+          else
+            include='[{"os":"macos-latest","platform":"mac","arch":"arm64","output":"flashforge-webui-macos-arm64.bin"}]'
+          fi
+
+          echo "include=$(jq -c . <<< "$include")" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: select_platforms
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Windows x64 (native)
-          - os: windows-latest
-            platform: win
-            arch: x64
-            output: flashforge-webui-win-x64.exe
-
-          # macOS x64 (Intel)
-          - os: macos-15-intel
-            platform: mac
-            arch: x64
-            output: flashforge-webui-macos-x64.bin
-
-          # macOS ARM64 (Apple Silicon)
-          - os: macos-latest
-            platform: mac
-            arch: arm64
-            output: flashforge-webui-macos-arm64.bin
-
-          # Linux x64
-          - os: ubuntu-latest
-            platform: linux
-            arch: x64
-            output: flashforge-webui-linux-x64.bin
-
-          # Linux ARM64 (native ARM runner - requires public repo)
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-            output: flashforge-webui-linux-arm64.bin
-
-          # Linux ARMv7 (cross-compile from x64)
-          - os: ubuntu-latest
-            platform: linux
-            arch: armv7
-            output: flashforge-webui-linux-armv7.bin
+        include: ${{ fromJSON(needs.select_platforms.outputs.include) }}
 
     steps:
       - name: Checkout FlashForgeWebUI
@@ -318,29 +314,18 @@ jobs:
 
           ## Downloads
 
-          Download the file for your platform:
-
-          - **Windows (x64)**: \`flashforge-webui-win-x64.exe\`
-          - **macOS (Intel)**: \`flashforge-webui-macos-x64.zip\`
           - **macOS (Apple Silicon)**: \`flashforge-webui-macos-arm64.zip\`
-          - **Linux (x64)**: \`flashforge-webui-linux-x64.bin\`
-          - **Linux (ARM64)**: \`flashforge-webui-linux-arm64.bin\` (Raspberry Pi 4/5, ARM servers)
-          - **Linux (ARMv7)**: \`flashforge-webui-linux-armv7.bin\` (Raspberry Pi 3, older ARM devices)
+
+          Other platforms are built only when the release is dispatched with **include_other_platforms** enabled. When enabled, their binaries appear alongside the macOS zip.
 
           ## Installation
 
-          1. Download the file for your platform.
-          2. macOS: unzip the archive and start the binary:
+          1. Download the macOS zip.
+          2. Unzip it and start the binary:
              \`\`\`bash
              unzip flashforge-webui-macos-arm64.zip
              ./flashforge-webui-macos-arm64.bin
              \`\`\`
-          3. Linux: make the file executable, then start it:
-             \`\`\`bash
-             chmod +x flashforge-webui-linux-x64.bin
-             ./flashforge-webui-linux-x64.bin
-             \`\`\`
-          4. Windows: start \`flashforge-webui-win-x64.exe\`.
 
           ### macOS Gatekeeper
 
@@ -354,15 +339,14 @@ jobs:
           Each release includes \`SHA256SUMS.txt\`. Compare your download with the matching line:
 
           \`\`\`bash
-          shasum -a 256 flashforge-webui-macos-arm64.zip   # macOS
-          sha256sum flashforge-webui-linux-x64.bin         # Linux
+          shasum -a 256 flashforge-webui-macos-arm64.zip
           \`\`\`
 
           ## Usage
 
-          To start only the WebUI server, run the file with no arguments:
+          To start only the WebUI server, run the binary with no arguments:
           \`\`\`bash
-          ./flashforge-webui-linux-x64.bin
+          ./flashforge-webui-macos-arm64.bin
           \`\`\`
 
           After startup, open \`http://localhost:27400\` in your browser. This is the default address. If port 27400 is already in use, the server tries the next nine ports and logs the URL it actually bound to.
@@ -371,16 +355,16 @@ jobs:
           To connect to printers automatically, use these command-line options:
           \`\`\`bash
           # Connect to the last printer that you used
-          ./flashforge-webui-linux-x64.bin --last-used
+          ./flashforge-webui-macos-arm64.bin --last-used
 
           # Connect to all saved printers
-          ./flashforge-webui-linux-x64.bin --all-saved-printers
+          ./flashforge-webui-macos-arm64.bin --all-saved-printers
 
           # Connect to one or more specified printers
-          ./flashforge-webui-linux-x64.bin --printers="192.168.1.100:new:12345678"
+          ./flashforge-webui-macos-arm64.bin --printers="192.168.1.100:new:12345678"
 
           # Change the WebUI port and password
-          ./flashforge-webui-linux-x64.bin --webui-port=27401 --webui-password=mypassword
+          ./flashforge-webui-macos-arm64.bin --webui-port=27401 --webui-password=mypassword
           \`\`\`
 
           ## More Information
@@ -422,6 +406,9 @@ jobs:
   # Runs after the release exists, so a failure here never blocks the release.
   docker_image:
     needs: create_github_release
+    # The image packages the Linux release binary, which only exists when the
+    # other platforms are included.
+    if: inputs.include_other_platforms
     permissions:
       contents: read
       packages: write

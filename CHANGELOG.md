@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **README.** A new button at the top links to the wiki. The Usage and Troubleshooting sections link to the wiki, which shows how to pair a printer.
 - **Default WebUI port.** The default is now `27400` instead of `3000`, so it no longer collides with common development servers. Existing config files keep their saved port.
 - **macOS downloads.** macOS release binaries are now shipped as `.zip` files, which preserve the executable bit. Every release also includes `SHA256SUMS.txt` for download verification.
+- **Release targets.** The release workflow now builds macOS Apple Silicon by default. Windows, Intel macOS, and Linux builds are opt-in via the `include_other_platforms` dispatch input.
 
 ## [1.2.0] - 2026-10-17
 
