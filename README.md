@@ -1,7 +1,7 @@
 > [!IMPORTANT]
 > **📦 FlashForgeWebUI has moved to GitLab:** https://gitlab.com/parallel-7/FlashForgeWebUI
 >
-> This GitHub copy is no longer updated. New versions, issues and the wiki are on GitLab:
+> The original Parallel-7 GitHub repository is no longer updated. New versions, issues and the wiki are on GitLab:
 > [Releases](https://gitlab.com/parallel-7/FlashForgeWebUI/-/releases) · [Issues](https://gitlab.com/parallel-7/FlashForgeWebUI/-/issues) · [Wiki](https://gitlab.com/parallel-7/FlashForgeWebUI/-/wikis/home)
 >
 > **Docker users:** the image moved too. `ghcr.io/parallel-7/flashforge-webui` stays at 1.2.0 and gets no updates. Switch to `registry.gitlab.com/parallel-7/flashforgewebui:latest` — your settings and printers stay in the `flashforge-data` volume.
@@ -19,7 +19,7 @@
 </div>
 
 <div align="center">
-  Standalone WebUI for FlashForge 3D Printers
+  A modern browser dashboard for the FlashForge Adventurer 5M Pro
 </div>
 
 <div align="center">
@@ -35,6 +35,46 @@
 <div align="center">
   <b>New here?</b> Follow <a href="https://github.com/Parallel-7/FlashForgeWebUI/wiki/1.-Pairing-your-printer">Pairing your printer</a> in the wiki to connect your first printer.
 </div>
+
+## Run your Adventurer 5M Pro from any browser
+
+See print progress, current layer, time remaining, and nozzle and bed temperatures at a glance. Expand the live camera to fullscreen, or browse saved recordings and play them in the dashboard. The responsive layout puts the same print details within reach on your phone.
+
+Search hundreds of stored jobs in a compact grid with 10, 25, or 50 files per page. Preview a job and start it when the printer is ready. The file browser loads thumbnails first and prefetches the current page within a fixed memory budget. Recorded video and original-file downloads use the printer’s SSH settings.
+
+### Try the redesign
+
+With Node.js 20+ and pnpm installed, build this branch from source. Then open [the local dashboard](http://localhost:3000) and pair your printer.
+
+```sh
+git clone --branch redesign/dashboard https://github.com/reatured/FlashForgeWebUI.git
+cd FlashForgeWebUI
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+### Screenshots
+
+**Desktop dashboard**
+
+![Desktop dashboard showing print progress, layers, time remaining, and temperatures](docs/screenshots/dashboard-redesign/desktop.png)
+
+**Mobile dashboard**
+
+<img src="docs/screenshots/dashboard-redesign/mobile.png" alt="Mobile print dashboard" width="390">
+
+**Printer files and recordings**
+
+| Printer files | Video files |
+| --- | --- |
+| ![Compact printer file grid](docs/screenshots/dashboard-redesign/printer-files.png) | ![Stored video grid](docs/screenshots/dashboard-redesign/video-files.png) |
+
+**Camera and recording playback**
+
+| Fullscreen live camera | Saved recording playback |
+| --- | --- |
+| ![Fullscreen camera with a simulated feed](docs/screenshots/dashboard-redesign/camera-fullscreen.png) | ![In-browser recording playback with a simulated clip](docs/screenshots/dashboard-redesign/recording-playback.png) |
 
 <div align="center">
   <h2>Overview</h2>
