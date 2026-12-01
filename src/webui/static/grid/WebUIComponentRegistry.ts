@@ -261,6 +261,10 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <span id="progress-percentage">0%</span>
           </div>
           <progress aria-label="Print completion" id="progress-bar" value="0" max="100"></progress>
+          <div class="printer-message-row hidden" id="printer-message-row">
+            <span>Last message</span>
+            <span id="printer-message">—</span>
+          </div>
         </div>
       </div>
     `,

@@ -207,6 +207,21 @@
                 <button id="webui-change-password-btn" class="primary-btn" type="button">Change Password</button>
               </div>
             </section>
+            <section class="settings-section" id="notification-settings-section">
+              <h3>Notifications</h3>
+              <p class="help-text">
+                Show a toast and desktop notification when a print completes, fails, or is cancelled.
+              </p>
+              <label class="toggle-edit-mode">
+                <input type="checkbox" id="desktop-notifications-toggle">
+                <span>Desktop notifications</span>
+              </label>
+              <div class="theme-buttons">
+                <button id="enable-notifications-btn" class="secondary-btn" type="button">Enable in Browser</button>
+                <button id="test-notification-btn" class="secondary-btn" type="button">Test Notification</button>
+              </div>
+              <p class="help-text" id="notification-permission-hint"></p>
+            </section>
             <section class="settings-section" id="ssh-settings-section">
               <h3>SSH (Current Printer)</h3>
               <p class="help-text" id="ssh-settings-printer">
