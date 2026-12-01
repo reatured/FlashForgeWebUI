@@ -61,14 +61,7 @@ const COMPONENT_DEFINITIONS: Record<string, WebUIComponentDefinition> = {
     minSize: { w: 2, h: 3 },
     defaultPosition: { x: 8, y: 7 },
   },
-  'filtration-tvoc': {
-    id: 'filtration-tvoc',
-    displayName: 'Filtration & TVOC',
-    defaultSize: { w: 3, h: 2 },
-    minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 7 },
-  },
-  'job-progress': {
+    'job-progress': {
     id: 'job-progress',
     displayName: 'Job Progress',
     defaultSize: { w: 5, h: 3 },
@@ -149,11 +142,19 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
           <div class="btn-row">
             <button id="btn-upload-job" class="control-btn">Upload Job</button>
           </div>
-          <div class="btn-row filtration-control-row hidden" id="filtration-controls-row">
-            <span class="control-row-label">Filtration</span>
-            <button id="btn-external-filtration" class="filtration-btn">External</button>
-            <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
-            <button id="btn-no-filtration" class="filtration-btn">Off</button>
+          <div class="filtration-tvoc-block hidden" id="filtration-tvoc-block">
+            <div class="filtration-section" id="filtration-section">
+              <div class="status-title">Filtration: <span id="filtration-status">Off</span></div>
+              <div class="btn-row filtration-control-row" id="filtration-controls-row">
+                <span class="control-row-label">Filtration</span>
+                <button id="btn-external-filtration" class="filtration-btn">External</button>
+                <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
+                <button id="btn-no-filtration" class="filtration-btn">Off</button>
+              </div>
+            </div>
+            <div class="tvoc-info hidden" id="tvoc-info">
+              <div class="status-title">TVOC Level: <span id="tvoc-status">--</span></div>
+            </div>
           </div>
         </div>
       </div>
@@ -246,23 +247,7 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       </div>
     `,
   },
-  'filtration-tvoc': {
-    id: 'filtration-tvoc',
-    html: `
-      <div class="panel" id="filtration-panel">
-        <div class="panel-header">Filtration &amp; TVOC</div>
-        <div class="panel-content">
-          <div class="filtration-section" id="filtration-section">
-            <div class="status-title">Filtration: <span id="filtration-status">Off</span></div>
-          </div>
-          <div class="tvoc-info hidden" id="tvoc-info">
-            <div class="status-title">TVOC Level: <span id="tvoc-status">--</span></div>
-          </div>
-        </div>
-      </div>
-    `,
-  },
-  'job-progress': {
+    'job-progress': {
     id: 'job-progress',
     html: `
       <div class="panel" id="job-progress-panel">
@@ -405,8 +390,7 @@ const DEFAULT_LAYOUT_COMPONENTS: WebUIComponentLayoutMap = {
   'printer-state': { x: 9, y: 5, w: 3, h: 2 },
   'temp-control': { x: 9, y: 0, w: 3, h: 3 },
   'creator5-temperature': { x: 8, y: 7, w: 4, h: 4 },
-  'filtration-tvoc': { x: 0, y: 7, w: 3, h: 2 },
-  'job-progress': { x: 0, y: 0, w: 5, h: 3 },
+    'job-progress': { x: 0, y: 0, w: 5, h: 3 },
   'job-details': { x: 5, y: 0, w: 4, h: 3 },
   'spoolman-tracker': { x: 3, y: 7, w: 5, h: 2 },
   'ifs-station': { x: 0, y: 9, w: 8, h: 4 },
