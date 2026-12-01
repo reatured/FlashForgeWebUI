@@ -1,10 +1,10 @@
 > [!IMPORTANT]
-> **📦 FlashForgeWebUI has moved to GitLab:** https://gitlab.com/parallel-7/FlashForgeWebUI
+> **I personally maintain and update this fork’s web interface.** — [reatured](https://github.com/reatured)
 >
-> The original Parallel-7 GitHub repository is no longer updated. New versions, issues and the wiki are on GitLab:
+> The upstream Parallel-7 project is hosted on GitLab:
 > [Releases](https://gitlab.com/parallel-7/FlashForgeWebUI/-/releases) · [Issues](https://gitlab.com/parallel-7/FlashForgeWebUI/-/issues) · [Wiki](https://gitlab.com/parallel-7/FlashForgeWebUI/-/wikis/home)
 >
-> **Docker users:** the image moved too. `ghcr.io/parallel-7/flashforge-webui` stays at 1.2.0 and gets no updates. Switch to `registry.gitlab.com/parallel-7/flashforgewebui:latest` — your settings and printers stay in the `flashforge-data` volume.
+> **Upstream Docker users:** switch from `ghcr.io/parallel-7/flashforge-webui` to `registry.gitlab.com/parallel-7/flashforgewebui:latest`. Your settings and printers stay in the `flashforge-data` volume.
 >
 > - **Docker Compose:** change the `image:` line to `registry.gitlab.com/parallel-7/flashforgewebui:latest`, then run `docker compose pull && docker compose up -d`.
 > - **docker run:**
