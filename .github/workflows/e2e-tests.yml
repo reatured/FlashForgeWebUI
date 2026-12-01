@@ -38,44 +38,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  select_matrix:
+    name: Select test matrix
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - name: Select platforms for this event
+        id: select
+        shell: bash
+        run: |
+          # Apple Silicon is the primary target. PRs build only that binary; the
+          # full matrix runs on main/alpha pushes and manual dispatches.
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            include='[{"os":"macos-latest","platform":"mac","arch":"arm64","output":"flashforge-webui-macos-arm64.bin","can_execute":true}]'
+          else
+            include='[
+              {"os":"macos-latest","platform":"mac","arch":"arm64","output":"flashforge-webui-macos-arm64.bin","can_execute":true},
+              {"os":"windows-latest","platform":"win","arch":"x64","output":"flashforge-webui-win-x64.exe","can_execute":true},
+              {"os":"macos-15-intel","platform":"mac","arch":"x64","output":"flashforge-webui-macos-x64.bin","can_execute":true},
+              {"os":"ubuntu-latest","platform":"linux","arch":"x64","output":"flashforge-webui-linux-x64.bin","can_execute":true},
+              {"os":"ubuntu-24.04-arm","platform":"linux","arch":"arm64","output":"flashforge-webui-linux-arm64.bin","can_execute":true},
+              {"os":"ubuntu-latest","platform":"linux","arch":"armv7","output":"flashforge-webui-linux-armv7.bin","can_execute":false}
+            ]'
+          fi
+
+          echo "include=$(jq -c . <<< "$include")" >> "$GITHUB_OUTPUT"
+
   test:
     name: Test ${{ matrix.platform }} ${{ matrix.arch }}
+    needs: select_matrix
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        include:
-          - os: windows-latest
-            platform: win
-            arch: x64
-            output: flashforge-webui-win-x64.exe
-            can_execute: true
-          - os: macos-15-intel
-            platform: mac
-            arch: x64
-            output: flashforge-webui-macos-x64.bin
-            can_execute: true
-          - os: macos-latest
-            platform: mac
-            arch: arm64
-            output: flashforge-webui-macos-arm64.bin
-            can_execute: true
-          - os: ubuntu-latest
-            platform: linux
-            arch: x64
-            output: flashforge-webui-linux-x64.bin
-            can_execute: true
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-            output: flashforge-webui-linux-arm64.bin
-            can_execute: true
-          - os: ubuntu-latest
-            platform: linux
-            arch: armv7
-            output: flashforge-webui-linux-armv7.bin
-            can_execute: false
+        include: ${{ fromJSON(needs.select_matrix.outputs.include) }}
 
     steps:
       - name: Checkout code
