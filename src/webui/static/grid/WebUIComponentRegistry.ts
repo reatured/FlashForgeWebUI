@@ -138,12 +138,6 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <button id="btn-pause" class="control-btn">Pause</button>
             <button id="btn-resume" class="control-btn">Resume</button>
           </div>
-          <div class="btn-row filtration-control-row hidden" id="filtration-controls-row">
-            <span class="control-row-label">Filtration</span>
-            <button id="btn-external-filtration" class="filtration-btn">External</button>
-            <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
-            <button id="btn-no-filtration" class="filtration-btn">Off</button>
-          </div>
           <div class="btn-row">
             <button id="btn-cancel" class="control-btn">Cancel Print</button>
             <button id="btn-start-recent" class="control-btn">Recent Files</button>
@@ -154,6 +148,12 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
           </div>
           <div class="btn-row">
             <button id="btn-upload-job" class="control-btn">Upload Job</button>
+          </div>
+          <div class="btn-row filtration-control-row hidden" id="filtration-controls-row">
+            <span class="control-row-label">Filtration</span>
+            <button id="btn-external-filtration" class="filtration-btn">External</button>
+            <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
+            <button id="btn-no-filtration" class="filtration-btn">Off</button>
           </div>
         </div>
       </div>
