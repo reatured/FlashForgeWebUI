@@ -8,7 +8,7 @@
  */
 
 import type { ApiResponse, FileListResponse, WebUIJobFile } from '../app.js';
-import { state } from '../core/AppState.js';
+import { getCurrentContextId, state } from '../core/AppState.js';
 import { apiRequest } from '../core/Transport.js';
 import { $, hideElement, showElement, showToast } from '../shared/dom.js';
 import {
@@ -79,6 +79,47 @@ let dialogHandlers: DialogHandlers = {};
 
 /** Monotonic token identifying the current thumbnail-loading batch (for cancellation). */
 let thumbnailRunId = 0;
+let fileListRequestId = 0;
+
+export function isPrinterReadyForStoredJob(printerState: string | undefined): boolean {
+  return printerState === 'Ready' || printerState === 'Completed' || printerState === 'Cancelled';
+}
+
+export function updateFilePrintAvailability(): void {
+  const button = document.querySelector<HTMLButtonElement>('#print-file-btn');
+  const modal = $('file-modal');
+  if (!button || !modal || modal.classList.contains('hidden')) return;
+
+  const ready = state.isConnected && isPrinterReadyForStoredJob(state.printerStatus?.printerState);
+  button.disabled = !ready || !state.selectedFile;
+  const status = $('printer-file-status');
+  if (status) status.textContent = ready ? '' : 'Printing is available when the printer is ready.';
+}
+
+function filterPrinterFiles(): void {
+  const search = document.querySelector<HTMLInputElement>('#filter-printer-files');
+  const list = $('file-list');
+  const empty = $('printer-files-empty');
+  if (!search || !list || !empty) return;
+
+  const query = search.value.trim().toLowerCase();
+  const items = list.querySelectorAll<HTMLButtonElement>('.file-item');
+  let hasMatches = false;
+  items.forEach((item) => {
+    const filename = item.dataset.filename ?? '';
+    const displayName = item.querySelector('.file-name')?.textContent ?? '';
+    item.hidden = !filename.toLowerCase().includes(query) && !displayName.toLowerCase().includes(query);
+    hasMatches ||= !item.hidden;
+    if (item.hidden && item.classList.contains('selected')) {
+      item.classList.remove('selected');
+      item.setAttribute('aria-pressed', 'false');
+      state.selectedFile = null;
+    }
+  });
+  empty.hidden = hasMatches;
+  empty.textContent = items.length ? 'No matching files.' : 'No files found on this printer.';
+  updateFilePrintAvailability();
+}
 
 export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
   if (state.authRequired && !state.authToken) {
@@ -105,8 +146,11 @@ export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
     void loadSpoolmanConfig();
   }
 
+  const context = getCurrentContextId();
+  const requestId = ++fileListRequestId;
   try {
     const result = await apiRequest<FileListResponse>(`/api/jobs/${source}`);
+    if (requestId !== fileListRequestId || context !== getCurrentContextId()) return;
 
     if (result.success && result.files) {
       state.jobMetadata.clear();
@@ -118,6 +162,7 @@ export async function loadFileList(source: 'recent' | 'local'): Promise<void> {
       showToast('Failed to load files', 'error');
     }
   } catch (error) {
+    if (requestId !== fileListRequestId || context !== getCurrentContextId()) return;
     console.error('Failed to load files:', error);
     showToast('Failed to load files', 'error');
   }
@@ -132,7 +177,9 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
     return;
   }
 
-  title.textContent = source === 'recent' ? 'Recent Files' : 'Local Files';
+  title.textContent = source === 'recent' ? 'Recent Files' : 'Printer files';
+  const search = document.querySelector<HTMLInputElement>('#filter-printer-files');
+  if (search) search.value = '';
 
   fileList.innerHTML = '';
   state.selectedFile = null;
@@ -143,19 +190,21 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
   }
 
   files.forEach((file) => {
-    const item = document.createElement('div');
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.setAttribute('aria-pressed', 'false');
     item.className = 'file-item';
     item.dataset.filename = file.fileName;
 
-    const thumbnail = document.createElement('div');
+    const thumbnail = document.createElement('span');
     thumbnail.className = 'file-thumbnail loading';
     thumbnail.textContent = 'Loading…';
     item.appendChild(thumbnail);
 
-    const body = document.createElement('div');
+    const body = document.createElement('span');
     body.className = 'file-item-body';
 
-    const header = document.createElement('div');
+    const header = document.createElement('span');
     header.className = 'file-item-header';
 
     const name = document.createElement('span');
@@ -173,7 +222,7 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
 
     body.appendChild(header);
 
-    const meta = document.createElement('div');
+    const meta = document.createElement('span');
     meta.className = 'file-meta';
 
     const printingTimeLabel = formatJobPrintingTime(file.printingTime);
@@ -208,11 +257,11 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
     }
 
     if (isAD5XJobFile(file) && file.toolDatas.length > 0) {
-      const requirementSummary = document.createElement('div');
+      const requirementSummary = document.createElement('span');
       requirementSummary.className = 'file-material-requirements';
 
       file.toolDatas.forEach((tool) => {
-        const chip = document.createElement('div');
+        const chip = document.createElement('span');
         chip.className = 'material-chip';
 
         const swatch = document.createElement('span');
@@ -240,20 +289,21 @@ export function showFileModal(files: WebUIJobFile[], source: 'recent' | 'local')
     item.addEventListener('click', () => {
       fileList.querySelectorAll('.file-item').forEach((el) => {
         el.classList.remove('selected');
+        el.setAttribute('aria-pressed', 'false');
       });
       item.classList.add('selected');
+      item.setAttribute('aria-pressed', 'true');
       state.selectedFile = file.fileName;
 
-      const button = $('print-file-btn') as HTMLButtonElement | null;
-      if (button) {
-        button.disabled = false;
-      }
+      updateFilePrintAvailability();
     });
 
     fileList.appendChild(item);
   });
 
   showElement('file-modal');
+  filterPrinterFiles();
+  search?.focus();
 
   // Lazily fetch preview thumbnails once the list is on screen. The run token lets an
   // in-flight batch bail out when the modal is closed or a different list is opened.
@@ -391,6 +441,7 @@ export async function setTemperature(): Promise<void> {
 export function setupDialogEventHandlers(handlers: DialogHandlers = {}): void {
   dialogHandlers = handlers;
 
+  $('filter-printer-files')?.addEventListener('input', filterPrinterFiles);
   const closeModalBtn = $('close-modal');
   const printFileBtn = $('print-file-btn');
 
@@ -439,7 +490,8 @@ export function setupDialogEventHandlers(handlers: DialogHandlers = {}): void {
   });
 }
 
-function closeFileModal(): void {
+export function closeFileModal(): void {
+  fileListRequestId++;
   hideElement('file-modal');
   state.selectedFile = null;
   // Cancel any in-flight thumbnail batch for the now-closed list.

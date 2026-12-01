@@ -19,6 +19,47 @@ interface VideoRTCElement extends HTMLElement {
 
 let videoRtcElement: VideoRTCElement | null = null;
 let showFpsOverlay = false;
+let streamRequestId = 0;
+
+export function setupCameraEventHandlers(): void {
+  const dialog = document.querySelector<HTMLDialogElement>('#camera-dialog');
+  const view = $('camera-dialog-view');
+  const stream = $('camera-dialog-stream');
+  if (!dialog || !view || !stream) return;
+  let enteredFullscreen = false;
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-camera-expand]')) {
+      return;
+    }
+    if (dialog.open) return;
+    dialog.showModal();
+    if (videoRtcElement) {
+      stream.appendChild(videoRtcElement);
+    }
+    // The dialog already fills the viewport when browser fullscreen is unavailable.
+    void view.requestFullscreen?.().catch(() => {});
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement === view) {
+      enteredFullscreen = true;
+    } else if (enteredFullscreen) {
+      enteredFullscreen = false;
+      if (dialog.open) dialog.close();
+    }
+  });
+
+  dialog.addEventListener('close', () => {
+    const container = $('camera-container');
+    if (container && videoRtcElement?.parentElement === stream) {
+      container.appendChild(videoRtcElement);
+    }
+    if (document.fullscreenElement === view) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  });
+}
 
 function updateFpsDisplay(): void {
   const overlay = $('camera-fps-overlay');
@@ -48,8 +89,10 @@ function destroyVideoRtcPlayer(): void {
 }
 
 export function teardownCameraStreamElements(): void {
+  streamRequestId++;
   showFpsOverlay = false;
   destroyVideoRtcPlayer();
+  document.querySelector<HTMLDialogElement>('#camera-dialog[open]')?.close();
 
   const placeholder = $('camera-placeholder');
   if (placeholder) {
@@ -90,8 +133,10 @@ export async function loadCameraStream(): Promise<void> {
     return;
   }
 
+  const requestId = ++streamRequestId;
   try {
     const config = await apiRequest<CameraProxyConfigResponse>('/api/camera/proxy-config');
+    if (requestId !== streamRequestId || !cameraContainer.isConnected) return;
 
     if (!config.success) {
       throw new Error(config.error || 'Failed to get camera configuration');
@@ -114,11 +159,13 @@ export async function loadCameraStream(): Promise<void> {
 
     const mode = config.mode || 'webrtc,mse,mjpeg';
     videoRtcElement = createVideoRtcElement(wsUrl, mode);
-    cameraContainer.appendChild(videoRtcElement);
+    const fullscreenStream = document.querySelector('#camera-dialog[open] #camera-dialog-stream');
+    (fullscreenStream ?? cameraContainer).appendChild(videoRtcElement);
 
     console.log(`[Camera] go2rtc stream started: ${config.wsUrl} (mode: ${mode})`);
     updateFpsDisplay();
   } catch (error) {
+    if (requestId !== streamRequestId || !cameraContainer.isConnected) return;
     console.error('[Camera] Failed to load camera stream:', error);
 
     teardownCameraStreamElements();

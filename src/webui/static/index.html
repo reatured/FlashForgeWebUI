@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e1e1e">
+  <meta name="theme-color" content="#111515">
   <title>FlashForge Web UI</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="gridstack.min.css">
@@ -36,7 +36,11 @@
       <!-- Header Bar -->
       <div class="header">
         <div class="header-left">
-          <div class="header-title">FlashForge Web UI</div>
+          <span class="header-mark" aria-hidden="true">F</span>
+          <div class="header-brand">
+            <div class="header-title">FlashForge</div>
+            <div class="header-subtitle">Printer dashboard</div>
+          </div>
         </div>
         <div class="header-center">
           <!-- Printer Selector (hidden when only one printer) -->
@@ -223,14 +227,31 @@
         </div>
       </div>
 
+      <dialog id="camera-dialog" aria-labelledby="camera-dialog-title">
+        <div id="camera-dialog-view">
+          <header class="camera-dialog-header">
+            <h2 id="camera-dialog-title">Printer camera</h2>
+            <form method="dialog">
+              <button class="secondary-btn" autofocus>Close camera</button>
+            </form>
+          </header>
+          <div id="camera-dialog-stream"><p>Camera offline</p></div>
+        </div>
+      </dialog>
+
       <!-- File Selection Modal -->
-      <div id="file-modal" class="modal hidden">
+      <div id="file-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-content">
           <div class="modal-header">
             <h2 id="modal-title">Select File</h2>
-            <button id="close-modal" class="close-btn" type="button">&times;</button>
+            <button id="close-modal" class="close-btn" type="button" aria-label="Close file list">&times;</button>
           </div>
           <div class="modal-body">
+            <label class="printer-file-search" for="filter-printer-files">
+              <span>Filter by filename</span>
+              <input id="filter-printer-files" type="search" autocomplete="off">
+            </label>
+            <p id="printer-files-empty" role="status" hidden></p>
             <div id="file-list" class="file-list"></div>
           </div>
           <div class="modal-footer">
@@ -242,7 +263,8 @@
               <input type="checkbox" id="start-now" checked>
               <span>Start Now</span>
             </label>
-            <button id="print-file-btn" class="primary-btn" type="button" disabled>Print</button>
+            <p id="printer-file-status" role="status"></p>
+            <button id="print-file-btn" class="primary-btn" type="button" disabled>Print selected file</button>
           </div>
         </div>
       </div>

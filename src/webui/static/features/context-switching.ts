@@ -17,6 +17,7 @@ import {
 } from '../core/AppState.js';
 import { apiRequest, sendCommand } from '../core/Transport.js';
 import { $, hideElement, showElement, showToast } from '../shared/dom.js';
+import { closeFileModal } from '../ui/dialogs.js';
 import { teardownCameraStreamElements } from './camera.js';
 import { loadLayoutForCurrentPrinter, saveCurrentLayoutSnapshot } from './layout-theme.js';
 
@@ -182,6 +183,7 @@ export async function switchPrinterContext(contextId: string): Promise<void> {
     return;
   }
 
+  closeFileModal();
   setCurrentContextId(contextId);
   saveCurrentLayoutSnapshot();
 

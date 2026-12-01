@@ -19,7 +19,7 @@ import { getCurrentSettings, state } from '../core/AppState.js';
 import { apiRequest, sendCommand } from '../core/Transport.js';
 import { $, hideElement, showToast } from '../shared/dom.js';
 import { isAD5XJobFile, isMultiColorJobFile } from '../shared/formatting.js';
-import { loadFileList, showTemperatureDialog, type TemperatureTarget } from '../ui/dialogs.js';
+import { isPrinterReadyForStoredJob, loadFileList, showTemperatureDialog, type TemperatureTarget } from '../ui/dialogs.js';
 import { openJobUploadModal } from './job-upload.js';
 import { applySettings, refreshSettingsUI } from './layout-theme.js';
 import { openMaterialMatchingModal } from './material-matching.js';
@@ -110,6 +110,11 @@ export async function startPrintJob(): Promise<void> {
 
   if (state.authRequired && !state.authToken) {
     showToast('Not authenticated', 'error');
+    return;
+  }
+
+  if (!state.isConnected || !isPrinterReadyForStoredJob(state.printerStatus?.printerState)) {
+    showToast('Wait until the printer is ready before starting a stored file.', 'error');
     return;
   }
 

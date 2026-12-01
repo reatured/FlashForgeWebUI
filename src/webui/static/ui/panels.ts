@@ -15,12 +15,16 @@ import { $, hideElement, setTextContent, showElement } from '../shared/dom.js';
 import {
   formatCompletionTime,
   formatElapsedSeconds,
+  formatJobPrintingTime,
   formatLifetimeFilament,
   formatLifetimePrintTime,
   formatTime,
 } from '../shared/formatting.js';
 
+import { isPrinterReadyForStoredJob, updateFilePrintAvailability } from './dialogs.js';
+
 export function updateConnectionStatus(connected: boolean): void {
+  updateFilePrintAvailability();
   const indicator = $('connection-indicator');
   const text = $('connection-text');
 
@@ -43,9 +47,12 @@ export function updatePrinterStatus(status: PrinterStatus | null): void {
     setTextContent('bed-temp', '--°C / --°C');
     setTextContent('extruder-temp', '--°C / --°C');
     setTextContent('current-job', 'No data');
+    setTextContent('remaining-time-label', 'Remaining');
+    setTextContent('time-remaining', '—');
     setTextContent('progress-percentage', '0%');
     updateModelPreview(null);
     updateCreator5TemperatureCard(null);
+    updateFilePrintAvailability();
     return;
   }
 
@@ -97,9 +104,15 @@ export function updatePrinterStatus(status: PrinterStatus | null): void {
       setTextContent('elapsed-time', '--:--');
     }
 
-    // The library sets completionTime to null while the print is not
-    // advancing, so the display falls back to '--:--' automatically.
-    setTextContent('time-remaining', formatCompletionTime(status.completionTime ?? null));
+    const remainingMinutes = status.timeRemaining;
+    const duration =
+      typeof remainingMinutes === 'number' ? formatJobPrintingTime(remainingMinutes * 60) : '';
+    const finishTime = formatCompletionTime(status.completionTime ?? null);
+    setTextContent(
+      'remaining-time-label',
+      duration || finishTime === '--:--' ? 'Remaining' : 'Finish time'
+    );
+    setTextContent('time-remaining', duration || (finishTime === '--:--' ? '—' : finishTime));
 
     if (status.estimatedWeight !== undefined && !Number.isNaN(status.estimatedWeight)) {
       setTextContent('job-weight', `${Math.round(status.estimatedWeight)}g`);
@@ -123,13 +136,15 @@ export function updatePrinterStatus(status: PrinterStatus | null): void {
     }
     setTextContent('layer-info', '-- / --');
     setTextContent('elapsed-time', '--:--');
-    setTextContent('time-remaining', '--:--');
+    setTextContent('remaining-time-label', 'Remaining');
+    setTextContent('time-remaining', '—');
     setTextContent('job-weight', '--');
     setTextContent('job-length', '--');
     updateModelPreview(null);
   }
 
   updateButtonStates(status.printerState || 'Unknown');
+  updateFilePrintAvailability();
   updateFiltrationStatus(status.filtrationMode);
   updateCreator5TemperatureCard(status);
   updateTvocDisplay(status);
@@ -312,9 +327,6 @@ export function updateModelPreview(thumbnailData?: string | null): void {
 
     img.src = imageUrl;
     img.alt = 'Model preview';
-    img.style.width = '100%';
-    img.style.height = 'auto';
-    img.style.display = 'block';
 
     img.onerror = () => {
       console.error('Failed to load model preview. Image URL length:', imageUrl.length);
@@ -495,8 +507,7 @@ function updateButtonStates(printerState: string): void {
     printerState === 'Heating' ||
     printerState === 'Pausing';
 
-  const isReadyForNewJob =
-    printerState === 'Ready' || printerState === 'Completed' || printerState === 'Cancelled';
+  const isReadyForNewJob = isPrinterReadyForStoredJob(printerState);
 
   const canControlJob =
     printerState === 'Printing' ||
@@ -532,7 +543,7 @@ function updateButtonStates(printerState: string): void {
     recentBtn.title = isCreator5Series ? LOCAL_JOB_UNAVAILABLE_MSG : '';
   }
   if (localBtn) {
-    localBtn.disabled = !isReadyForNewJob || noLocalJobs;
+    localBtn.disabled = !state.isConnected || noLocalJobs;
     localBtn.title = noLocalJobs ? LOCAL_JOB_UNAVAILABLE_MSG : '';
   }
   // Uploading a fresh file works on every model, Creator 5 series included -

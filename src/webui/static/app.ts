@@ -33,7 +33,7 @@ import {
   loadAuthStatus,
   setupAuthEventHandlers,
 } from './features/authentication.js';
-import { initializeCamera } from './features/camera.js';
+import { initializeCamera, setupCameraEventHandlers } from './features/camera.js';
 import {
   applyUrlPrinterSelection,
   fetchPrinterContexts,
@@ -520,6 +520,7 @@ async function initialize(): Promise<void> {
   };
   setupDialogEventHandlers(dialogHandlers);
   setupJobControlEventHandlers();
+  setupCameraEventHandlers();
   setupMaterialMatchingHandlers();
   setupJobUpload();
   setupSpoolmanHandlers();

@@ -89,11 +89,11 @@ export interface MutableAppConfig {
  * Default theme colors - dark theme matching WebUI
  */
 export const DEFAULT_THEME: ThemeColors = {
-  primary: '#4285f4', // accent blue
-  secondary: '#357abd', // gradient end
-  background: '#121212', // dark base
-  surface: '#1e1e1e', // card background
-  text: '#e0e0e0', // light text
+  primary: '#ffab73', // accent peach
+  secondary: '#df794b', // gradient end
+  background: '#111515', // dark base
+  surface: '#1b2221', // card background
+  text: '#f1f2eb', // light text
 };
 
 /**

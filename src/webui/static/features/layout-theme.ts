@@ -626,11 +626,11 @@ export async function handleApplyWebUITheme(): Promise<void> {
 }
 
 const DEFAULT_THEME_COLORS: ThemeColors = {
-  primary: '#4285f4',
-  secondary: '#357abd',
-  background: '#121212',
-  surface: '#1e1e1e',
-  text: '#e0e0e0',
+  primary: '#ffab73',
+  secondary: '#df794b',
+  background: '#111515',
+  surface: '#1b2221',
+  text: '#f1f2eb',
 };
 
 export function applyDefaultTheme(): void {

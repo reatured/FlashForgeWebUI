@@ -392,7 +392,7 @@ body {
 }
 
 .grid-stack-item-content {
-  height: 100%;
+  height: auto;
 }
 
 .panel {
@@ -3956,4 +3956,362 @@ body {
 .job-upload-mapping-spool {
   color: var(--text-color-secondary);
   font-style: italic;
+}
+
+/* Dashboard */
+:root {
+  --dark-bg: var(--theme-background, #111515);
+  --card-bg: var(--theme-surface, #1b2221);
+  --text-color: var(--theme-text, #f1f2eb);
+  --accent-color: var(--theme-primary, #ffab73);
+  --text-color-secondary: color-mix(in srgb, var(--text-color) 72%, var(--dark-bg));
+  --border-color: color-mix(in srgb, var(--text-color) 13%, transparent);
+}
+
+body {
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.header {
+  padding: 12px clamp(16px, 3vw, 48px);
+  background: var(--dark-bg);
+  box-shadow: none;
+}
+
+.header-left,
+.header-right {
+  gap: 10px;
+}
+
+.header-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 65%, transparent);
+  border-radius: 10px;
+  color: var(--accent-color);
+  font: 700 23px/1 ui-monospace, monospace;
+}
+
+.header-title {
+  color: var(--text-color);
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -.03em;
+}
+
+.header-subtitle {
+  color: var(--text-color-secondary);
+  font-size: 12px;
+}
+
+.connection-status {
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.header .logout-button {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  padding-inline: 10px;
+}
+
+.header .logout-button:hover {
+  border-color: var(--accent-color);
+}
+
+.header .settings-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+#model-preview img {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  object-fit: contain;
+}
+
+.main-layout {
+  padding: 16px clamp(8px, 2vw, 32px);
+  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--accent-color) 9%, transparent), transparent 58%);
+}
+
+.webui-grid {
+  max-width: 1540px;
+  margin-inline: auto;
+}
+
+.panel {
+  padding: 17px 18px;
+  gap: 13px;
+  box-shadow: none;
+}
+
+.panel:hover {
+  box-shadow: none;
+}
+
+.panel-header {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.panel-content {
+  font-size: 13px;
+}
+
+#job-progress-panel {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent-color) 13%, var(--card-bg)), var(--card-bg) 75%);
+  border-color: color-mix(in srgb, var(--accent-color) 38%, var(--border-color));
+}
+
+#job-progress-panel .panel-content {
+  justify-content: space-between;
+}
+
+#job-progress-panel .progress-row {
+  align-items: baseline;
+}
+
+#current-job {
+  color: var(--text-color);
+  overflow-wrap: anywhere;
+}
+
+#progress-percentage {
+  color: var(--accent-color);
+  font-size: clamp(36px, 5vw, 67px);
+  font-weight: 700;
+  letter-spacing: -.07em;
+  line-height: 1;
+}
+
+#progress-bar {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dark-bg);
+  color: var(--accent-color);
+}
+
+#progress-bar::-webkit-progress-bar {
+  background: var(--dark-bg);
+}
+
+#progress-bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent-color);
+}
+
+#progress-bar::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent-color);
+}
+
+#job-details-panel .panel-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 14px;
+}
+
+#job-details-panel .detail-row,
+.temp-reading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#job-details-panel .detail-row > :last-child,
+.temp-reading strong {
+  color: var(--text-color);
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#job-details-panel #time-remaining {
+  color: var(--accent-color);
+}
+
+#temp-control-panel .temp-row {
+  align-items: center;
+  padding-block: 9px;
+  border-top: 1px solid var(--border-color);
+}
+
+#control-grid .panel-content {
+  gap: 6px;
+}
+
+#control-grid .control-btn,
+#temp-control-panel .temp-btn {
+  padding: 6px 8px;
+  min-height: 29px;
+  color: var(--text-color);
+  background-color: color-mix(in srgb, var(--text-color) 7%, var(--card-bg));
+  border: 1px solid var(--border-color);
+  font-size: 12px;
+}
+
+#control-grid .control-btn:hover:not(:disabled),
+#temp-control-panel .temp-btn:hover:not(:disabled) {
+  border-color: var(--accent-color);
+}
+
+#control-grid #btn-cancel:not(:disabled) {
+  color: #ffb39f;
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .main-ui {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .header-right {
+    justify-content: flex-start;
+  }
+
+  .header-right .add-printer-btn {
+    padding-inline: 4px;
+  }
+
+  #settings-button:not(.hidden) {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+  }
+
+  #job-progress-panel {
+    min-height: 180px;
+  }
+}
+
+.camera-panel-header {
+  justify-content: space-between;
+}
+
+.camera-panel-header .camera-expand {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+#camera-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: var(--text-color);
+  background: #101414;
+}
+
+#camera-dialog-view {
+  display: grid;
+  height: 100%;
+  background: #101414;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.camera-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px clamp(16px, 3vw, 40px);
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.camera-dialog-header h2 {
+  font-size: 16px;
+}
+
+#camera-dialog-stream {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+#camera-dialog-stream p {
+  color: var(--text-color-secondary);
+}
+
+#camera-dialog-stream video-rtc {
+  position: absolute;
+  inset: 0;
+  background: #101414;
+}
+
+#camera-dialog-stream video {
+  object-fit: contain !important;
+}
+
+.printer-file-search {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--text-color-secondary);
+  font-size: 13px;
+}
+
+.printer-file-search input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--dark-bg);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.file-item {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: var(--text-color);
+}
+
+.file-item[hidden] {
+  display: none;
+}
+
+.file-item.selected {
+  color: var(--text-color);
+  background: color-mix(in srgb, var(--accent-color) 16%, var(--card-bg));
+  border-color: var(--accent-color);
+}
+
+#printer-file-status {
+  flex-basis: 100%;
+  color: var(--text-color-secondary);
+  font-size: 13px;
+}
+
+#printer-file-status:empty {
+  display: none;
+}
+
+#printer-state-panel .panel-content {
+  gap: 6px;
+}
+
+#printer-state-panel .state-row {
+  font-size: 13px;
 }
