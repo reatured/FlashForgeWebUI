@@ -245,19 +245,24 @@ export function updateCreator5TemperatureCard(status: PrinterStatus | null): voi
  * control buttons are shown but disabled.
  */
 export function updateTvocDisplay(status: PrinterStatus | null): void {
+  const block = $('filtration-tvoc-block');
   const tvocInfo = $('tvoc-info');
   const filtrationSection = $('filtration-section');
-  if (!tvocInfo && !filtrationSection) {
+  if (!block && !tvocInfo && !filtrationSection) {
     return;
   }
 
-  // The card itself is only mounted for filtration-capable printers or the
-  // Creator 5 Pro (see layout-theme component gating), so whenever it exists we
-  // show both the filtration controls and the TVOC readout together.
-  filtrationSection?.classList.remove('hidden');
-  tvocInfo?.classList.remove('hidden');
-
+  // Filtration & TVOC now lives at the bottom of the Controls panel.
+  // Show the block when either part has something to display.
+  const hasFiltration = Boolean(state.printerFeatures?.hasFiltration);
   const tvoc = status?.tvocLevel;
+  const hasTvoc = tvoc !== undefined && !Number.isNaN(tvoc);
+
+  block?.classList.toggle('hidden', !hasFiltration && !hasTvoc);
+  filtrationSection?.classList.toggle('hidden', !hasFiltration);
+  tvocInfo?.classList.toggle('hidden', !hasTvoc);
+  $('filtration-controls-row')?.classList.toggle('hidden', !hasFiltration);
+
   setTextContent(
     'tvoc-status',
     tvoc !== undefined && !Number.isNaN(tvoc) ? `${Math.round(tvoc)}` : '--'

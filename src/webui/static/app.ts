@@ -69,6 +69,7 @@ import { refreshIfsStationCard, setupIfsStationCard } from './features/ifs-stati
 import { setupJobUpload } from './features/job-upload.js';
 import { refreshRebootButton, setupReboot } from './features/reboot.js';
 import { refreshSSHSettings, setupSSHSettings } from './features/ssh.js';
+import { setupPasswordSettings } from './features/password-settings.js';
 import { initializeDiscovery } from './features/printer-discovery.js';
 import { loadSpoolmanConfig, setupSpoolmanHandlers } from './features/spoolman.js';
 import { $, hideElement, showElement } from './shared/dom.js';
@@ -510,12 +511,12 @@ async function initialize(): Promise<void> {
       closeMaterialMatchingModal();
     },
     onMaterialMatchingConfirm: () => confirmMaterialMatching(),
-    onTemperatureSubmit: (target, temperature) => {
+    onTemperatureSubmit: async (target, temperature) => {
       const endpoint =
         target.kind === 'tool'
           ? `temperature/tool/${target.index}`
           : `temperature/${target.kind}`;
-      return sendPrinterCommand(endpoint, { temperature });
+      await sendPrinterCommand(endpoint, { temperature });
     },
   };
   setupDialogEventHandlers(dialogHandlers);
@@ -530,6 +531,7 @@ async function initialize(): Promise<void> {
   setupReboot();
   setupAbout();
   setupSSHSettings();
+  setupPasswordSettings();
   initializeDiscovery();
 
   // The SSH settings section reflects the ACTIVE printer; reload it whenever

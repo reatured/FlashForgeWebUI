@@ -61,14 +61,7 @@ const COMPONENT_DEFINITIONS: Record<string, WebUIComponentDefinition> = {
     minSize: { w: 2, h: 3 },
     defaultPosition: { x: 8, y: 7 },
   },
-  'filtration-tvoc': {
-    id: 'filtration-tvoc',
-    displayName: 'Filtration & TVOC',
-    defaultSize: { w: 3, h: 2 },
-    minSize: { w: 2, h: 2 },
-    defaultPosition: { x: 0, y: 7 },
-  },
-  'job-progress': {
+    'job-progress': {
     id: 'job-progress',
     displayName: 'Job Progress',
     defaultSize: { w: 5, h: 3 },
@@ -105,7 +98,10 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       <div class="panel panel-camera" id="camera-panel">
         <div class="panel-header camera-panel-header">
           <span>Camera</span>
-          <button class="secondary-btn camera-expand" type="button" data-camera-expand aria-haspopup="dialog" aria-controls="camera-dialog">Full screen</button>
+          <div class="camera-panel-actions">
+            <button class="secondary-btn camera-play-toggle" type="button" data-camera-play-toggle aria-label="Pause camera">Pause</button>
+            <button class="secondary-btn camera-expand" type="button" data-camera-expand aria-haspopup="dialog" aria-controls="camera-dialog">Full screen</button>
+          </div>
         </div>
         <div class="panel-content camera-panel-content" id="camera-container">
           <div id="camera-placeholder" class="no-camera">Camera Unavailable</div>
@@ -120,6 +116,9 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       <div class="panel" id="control-grid">
         <div class="panel-header">Controls</div>
         <div class="panel-content">
+          <div class="control-status-line hidden" id="led-status-row">
+            LED status: <span id="led-status" class="status-pill">Unknown</span>
+          </div>
           <div class="btn-row">
             <button id="btn-led-on" class="control-btn">LED On</button>
             <button id="btn-clear-status" class="control-btn">Clear Status</button>
@@ -142,6 +141,20 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
           </div>
           <div class="btn-row">
             <button id="btn-upload-job" class="control-btn">Upload Job</button>
+          </div>
+          <div class="filtration-tvoc-block hidden" id="filtration-tvoc-block">
+            <div class="filtration-section" id="filtration-section">
+              <div class="status-title">Filtration: <span id="filtration-status">Off</span></div>
+              <div class="btn-row filtration-control-row" id="filtration-controls-row">
+                <span class="control-row-label">Filtration</span>
+                <button id="btn-external-filtration" class="filtration-btn">External</button>
+                <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
+                <button id="btn-no-filtration" class="filtration-btn">Off</button>
+              </div>
+            </div>
+            <div class="tvoc-info hidden" id="tvoc-info">
+              <div class="status-title">TVOC Level: <span id="tvoc-status">--</span></div>
+            </div>
           </div>
         </div>
       </div>
@@ -234,28 +247,7 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
       </div>
     `,
   },
-  'filtration-tvoc': {
-    id: 'filtration-tvoc',
-    html: `
-      <div class="panel" id="filtration-panel">
-        <div class="panel-header">Filtration &amp; TVOC</div>
-        <div class="panel-content">
-          <div class="filtration-section" id="filtration-section">
-            <div class="status-title">Filtration: <span id="filtration-status">Off</span></div>
-            <div class="filtration-buttons">
-              <button id="btn-external-filtration" class="filtration-btn">External</button>
-              <button id="btn-internal-filtration" class="filtration-btn">Internal</button>
-              <button id="btn-no-filtration" class="filtration-btn">Off</button>
-            </div>
-          </div>
-          <div class="tvoc-info hidden" id="tvoc-info">
-            <div class="status-title">TVOC Level: <span id="tvoc-status">--</span></div>
-          </div>
-        </div>
-      </div>
-    `,
-  },
-  'job-progress': {
+    'job-progress': {
     id: 'job-progress',
     html: `
       <div class="panel" id="job-progress-panel">
@@ -398,8 +390,7 @@ const DEFAULT_LAYOUT_COMPONENTS: WebUIComponentLayoutMap = {
   'printer-state': { x: 9, y: 5, w: 3, h: 2 },
   'temp-control': { x: 9, y: 0, w: 3, h: 3 },
   'creator5-temperature': { x: 8, y: 7, w: 4, h: 4 },
-  'filtration-tvoc': { x: 0, y: 7, w: 3, h: 2 },
-  'job-progress': { x: 0, y: 0, w: 5, h: 3 },
+    'job-progress': { x: 0, y: 0, w: 5, h: 3 },
   'job-details': { x: 5, y: 0, w: 4, h: 3 },
   'spoolman-tracker': { x: 3, y: 7, w: 5, h: 2 },
   'ifs-station': { x: 0, y: 9, w: 8, h: 4 },

@@ -16,7 +16,6 @@ export class WebUIMobileLayoutManager {
     'camera',
     'controls',
     'model-preview',
-    'filtration-tvoc',
     'spoolman-tracker',
     'ifs-station',
   ];

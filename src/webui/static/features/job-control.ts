@@ -9,17 +9,22 @@
 
 import type {
   MaterialMapping,
-  SpoolAssignment,
   PendingJobStart,
   PrinterCommandResponse,
   PrinterFeaturesResponse,
   PrintJobStartResponse,
+  SpoolAssignment,
 } from '../app.js';
 import { getCurrentSettings, state } from '../core/AppState.js';
 import { apiRequest, sendCommand } from '../core/Transport.js';
-import { $, hideElement, showToast } from '../shared/dom.js';
+import { $, hideElement, showElement, showToast } from '../shared/dom.js';
 import { isAD5XJobFile, isMultiColorJobFile } from '../shared/formatting.js';
-import { isPrinterReadyForStoredJob, loadFileList, showTemperatureDialog, type TemperatureTarget } from '../ui/dialogs.js';
+import {
+  isPrinterReadyForStoredJob,
+  loadFileList,
+  showTemperatureDialog,
+  type TemperatureTarget,
+} from '../ui/dialogs.js';
 import { openJobUploadModal } from './job-upload.js';
 import { applySettings, refreshSettingsUI } from './layout-theme.js';
 import { openMaterialMatchingModal } from './material-matching.js';
@@ -31,10 +36,10 @@ function hasMaterialStationSupport(): boolean {
   return Boolean(state.printerFeatures?.hasMaterialStation);
 }
 
-export async function sendPrinterCommand(endpoint: string, data?: unknown): Promise<void> {
+export async function sendPrinterCommand(endpoint: string, data?: unknown): Promise<boolean> {
   if (state.authRequired && !state.authToken) {
     showToast('Not authenticated', 'error');
-    return;
+    return false;
   }
 
   try {
@@ -46,13 +51,26 @@ export async function sendPrinterCommand(endpoint: string, data?: unknown): Prom
 
     if (result.success) {
       showToast(result.message || 'Command sent', 'success');
-    } else {
-      showToast(result.error || 'Command failed', 'error');
+      return true;
     }
+
+    showToast(result.error || 'Command failed', 'error');
+    return false;
   } catch (error) {
     console.error('Command error:', error);
     showToast('Failed to send command', 'error');
+    return false;
   }
+}
+
+function setLedStatus(on: boolean): void {
+  const status = $('led-status');
+  if (!status) {
+    return;
+  }
+
+  status.textContent = on ? 'On' : 'Off';
+  status.classList.toggle('on', on);
 }
 
 export async function loadPrinterFeatures(): Promise<void> {
@@ -92,6 +110,9 @@ export function updateFeatureVisibility(): void {
   if (ledOff) {
     ledOff.disabled = !ledEnabled;
   }
+
+  $('led-status-row')?.classList.toggle('hidden', !ledEnabled);
+  $('filtration-controls-row')?.classList.toggle('hidden', !state.printerFeatures.hasFiltration);
 }
 
 interface JobStartOptions {
@@ -256,10 +277,14 @@ export function setupJobControlEventHandlers(): void {
       let handled = true;
       switch (button.id) {
         case 'btn-led-on':
-          await sendPrinterCommand('control/led-on');
+          if (await sendPrinterCommand('control/led-on')) {
+            setLedStatus(true);
+          }
           break;
         case 'btn-led-off':
-          await sendPrinterCommand('control/led-off');
+          if (await sendPrinterCommand('control/led-off')) {
+            setLedStatus(false);
+          }
           break;
         case 'btn-clear-status':
           await sendPrinterCommand('control/clear-status');
@@ -274,7 +299,7 @@ export function setupJobControlEventHandlers(): void {
           await sendPrinterCommand('control/resume');
           break;
         case 'btn-cancel':
-          await sendPrinterCommand('control/cancel');
+          showElement('cancel-confirm-modal');
           break;
         case 'btn-bed-set':
           showTemperatureDialog({ kind: 'bed' });
@@ -318,6 +343,13 @@ export function setupJobControlEventHandlers(): void {
         event.preventDefault();
       }
     });
+  });
+
+  $('cancel-confirm-close')?.addEventListener('click', () => hideElement('cancel-confirm-modal'));
+  $('cancel-confirm-keep')?.addEventListener('click', () => hideElement('cancel-confirm-modal'));
+  $('cancel-confirm-yes')?.addEventListener('click', () => {
+    hideElement('cancel-confirm-modal');
+    void sendPrinterCommand('control/cancel');
   });
 
   if (keepAliveTimer === null) {
