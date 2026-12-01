@@ -1,3 +1,9 @@
+# FlashForge WebUI for FlashForge 3D Printers
+
+FlashForge WebUI is an open-source, self-hosted web interface for monitoring and controlling FlashForge 3D printers. Use your browser to check live print progress, layer count, estimated time remaining, and temperatures. On supported models, watch the live camera in fullscreen, manage files stored on the printer, and play saved recordings.
+
+**Supported printer families:** FlashForge Adventurer 5M and 5M Pro, FlashForge AD5X, FlashForge Creator 5 and Creator 5 Pro, and select older FlashForge models. Camera, file, and control features vary by model. See [Supported FlashForge 3D printers](#supported-flashforge-3d-printers).
+
 > [!IMPORTANT]
 > **I personally maintain and update this fork’s web interface.** — [reatured](https://github.com/reatured)
 >
@@ -15,14 +21,6 @@
 > - **Watchtower / auto-updaters** follow the image name, so make this change once.
 
 <div align="center">
-  <h1>FlashForge WebUI</h1>
-</div>
-
-<div align="center">
-  A modern browser dashboard for the FlashForge Adventurer 5M Pro
-</div>
-
-<div align="center">
   <img src="https://img.shields.io/badge/Node.js-20%2B-green?style=for-the-badge&logo=node.js&logoColor=white">
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge">
   <img src="https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-blue?style=for-the-badge">
@@ -36,13 +34,13 @@
   <b>New here?</b> Follow <a href="https://github.com/Parallel-7/FlashForgeWebUI/wiki/1.-Pairing-your-printer">Pairing your printer</a> in the wiki to connect your first printer.
 </div>
 
-## Run your Adventurer 5M Pro from any browser
+## Live print monitoring, camera streaming, and printer file management
 
 See print progress, current layer, time remaining, and nozzle and bed temperatures at a glance. Expand the live camera to fullscreen, or browse saved recordings and play them in the dashboard. The responsive layout puts the same print details within reach on your phone.
 
 Search hundreds of stored jobs in a compact grid with 10, 25, or 50 files per page. Preview a job and start it when the printer is ready. Delete stored jobs and recordings from their detail view after confirming. The file browser loads thumbnails first and prefetches the current page within a fixed memory budget. Recorded video and original-file downloads use the printer’s SSH settings.
 
-### Try the redesign
+### Quick start from source
 
 With Node.js 20+ and pnpm installed, build this branch from source. Then open [the local dashboard](http://localhost:3000) and pair your printer.
 
@@ -54,7 +52,7 @@ pnpm build
 pnpm start
 ```
 
-### Screenshots
+### FlashForge WebUI screenshots
 
 **Desktop dashboard**
 
@@ -104,9 +102,7 @@ FlashForge WebUI is a lightweight, standalone web interface for monitoring and c
 
 </div>
 
-<div align="center">
-  <h2>Supported Printers</h2>
-</div>
+## Supported FlashForge 3D printers
 
 FlashForge WebUI supports a wide range of FlashForge printers through its adaptable backend architecture.
 
@@ -121,9 +117,7 @@ FlashForge WebUI supports a wide range of FlashForge printers through its adapta
 
 </div>
 
-<div align="center">
-  <h2>Installation</h2>
-</div>
+## Install FlashForge WebUI
 
 <div align="center">
   <h3>Prerequisites</h3>
