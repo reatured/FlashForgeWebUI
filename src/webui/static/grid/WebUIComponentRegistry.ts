@@ -189,6 +189,14 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <span>Lifetime Filament:</span>
             <span id="lifetime-filament">--</span>
           </div>
+          <div class="state-row">
+            <span title="PLA at 1.75 mm">Est. Weight:</span>
+            <span id="printer-estimated-weight">--</span>
+          </div>
+          <div class="state-row">
+            <span>Total Time:</span>
+            <span id="printer-total-days">--</span>
+          </div>
         </div>
       </div>
     `,
@@ -295,15 +303,7 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <span>Length (m)</span>
             <span id="job-length">--</span>
           </div>
-          <div class="detail-row">
-            <span title="PLA at 1.75 mm">Est. Weight</span>
-            <span id="job-estimated-weight">--</span>
           </div>
-          <div class="detail-row">
-            <span>Total Time</span>
-            <span id="job-total-days">--</span>
-          </div>
-        </div>
       </div>
     `,
   },
