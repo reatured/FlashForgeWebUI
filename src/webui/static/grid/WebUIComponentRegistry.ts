@@ -190,12 +190,12 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <span id="lifetime-filament">--</span>
           </div>
           <div class="state-row">
-            <span title="PLA at 1.75 mm">Est. Weight:</span>
-            <span id="printer-estimated-weight">--</span>
+            <span title="PLA at 1.75 mm">Lifetime Weight:</span>
+            <span id="printer-lifetime-weight">--</span>
           </div>
           <div class="state-row">
-            <span>Total Time:</span>
-            <span id="printer-total-days">--</span>
+            <span>Lifetime Days:</span>
+            <span id="printer-lifetime-days">--</span>
           </div>
         </div>
       </div>

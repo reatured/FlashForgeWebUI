@@ -601,15 +601,6 @@ function updatePrinterStateCard(status: PrinterStatus | null): void {
     setTextContent('lifetime-filament', '--');
   }
 
-  setTextContent('printer-estimated-weight', formatEstimatedPlaWeightKg(status?.estimatedLength));
-
-  const elapsedMinutes =
-    status?.elapsedTimeSeconds !== undefined
-      ? status.elapsedTimeSeconds / 60
-      : status?.timeElapsed;
-  const totalMinutes =
-    status?.timeRemaining !== undefined
-      ? (elapsedMinutes ?? 0) + status.timeRemaining
-      : elapsedMinutes;
-  setTextContent('printer-total-days', formatPrintTimeDays(totalMinutes));
+  setTextContent('printer-lifetime-weight', formatEstimatedPlaWeightKg(status?.cumulativeFilament));
+  setTextContent('printer-lifetime-days', formatPrintTimeDays(status?.cumulativePrintTime));
 }

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Derived job metrics.** Printer State now shows estimated PLA weight in kilograms (from filament length) and total print time in days (elapsed + remaining).
+- **Derived lifetime metrics.** Printer State now shows lifetime PLA weight in kilograms (from lifetime filament) and lifetime print time in days.
 
 ## [1.4.0-reatured.1] - 2026-12-01
 
