@@ -288,12 +288,20 @@ const COMPONENT_TEMPLATES: Record<string, WebUIComponentTemplate> = {
             <span id="time-remaining">—</span>
           </div>
           <div class="detail-row">
-            <span>Weight</span>
+            <span>Weight (g)</span>
             <span id="job-weight">--</span>
           </div>
           <div class="detail-row">
-            <span>Length</span>
+            <span>Length (m)</span>
             <span id="job-length">--</span>
+          </div>
+          <div class="detail-row">
+            <span title="PLA at 1.75 mm">Est. Weight</span>
+            <span id="job-estimated-weight">--</span>
+          </div>
+          <div class="detail-row">
+            <span>Total Time</span>
+            <span id="job-total-days">--</span>
           </div>
         </div>
       </div>
