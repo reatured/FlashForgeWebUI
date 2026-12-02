@@ -1,5 +1,6 @@
 /** @fileoverview WebUI password change form in Settings. */
 
+import { state } from '../core/AppState.js';
 import { apiRequest } from '../core/Transport.js';
 import { $, showToast } from '../shared/dom.js';
 
@@ -59,6 +60,64 @@ async function changePassword(): Promise<void> {
   }
 }
 
+async function setPasswordRequired(required: boolean): Promise<void> {
+  const toggle = $('webui-password-required') as HTMLInputElement | null;
+  const currentPassword = readValue('webui-current-password');
+
+  if (toggle) {
+    toggle.disabled = true;
+  }
+
+  try {
+    const result = await apiRequest<PasswordChangeResponse>('/api/auth/require', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requirePassword: required, currentPassword }),
+    });
+
+    if (!result.success) {
+      showToast(result.error || 'Failed to change the password requirement', 'error');
+      if (toggle) {
+        toggle.checked = !required;
+      }
+      return;
+    }
+
+    state.authRequired = required;
+    showToast(result.message || 'Password requirement updated', 'success');
+    localStorage.removeItem('webui-token');
+    sessionStorage.removeItem('webui-token');
+    window.setTimeout(() => window.location.reload(), 600);
+  } catch (error) {
+    console.error('Password requirement change error:', error);
+    showToast('Failed to change the password requirement', 'error');
+    if (toggle) {
+      toggle.checked = !required;
+    }
+  } finally {
+    if (toggle) {
+      toggle.disabled = false;
+    }
+  }
+}
+
 export function setupPasswordSettings(): void {
+  const requiredToggle = $('webui-password-required') as HTMLInputElement | null;
+
   $('webui-change-password-btn')?.addEventListener('click', () => void changePassword());
+
+  if (requiredToggle) {
+    requiredToggle.checked = state.authRequired;
+    requiredToggle.addEventListener('change', () => {
+      void setPasswordRequired(requiredToggle.checked);
+    });
+  }
+
+  // checkAuthStatus() resolves after the initial setup, so refresh the toggle
+  // when the settings modal is opened.
+  $('settings-button')?.addEventListener('click', () => {
+    if (requiredToggle) {
+      requiredToggle.checked = state.authRequired;
+    }
+  });
 }

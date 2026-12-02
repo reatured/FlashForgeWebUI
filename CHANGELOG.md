@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Print notifications.** A completed, failed, or cancelled print now shows a toast, an optional desktop notification, and a persistent “Last message” line in Job Progress.
+- **Optional WebUI login.** Settings → WebUI Password can disable the password requirement. When off, the dashboard opens without a login and anyone on the local network can control the printer.
 
 ## [1.3.0-reatured.1] - 2026-12-01
 
