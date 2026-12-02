@@ -375,12 +375,50 @@ export class WebUIManager extends EventEmitter {
           return;
         }
 
-        this.configManager.updateConfig({
-          WebUIPassword: newPassword,
-          WebUIPasswordRequired: true,
-        });
+        this.configManager.updateConfig({ WebUIPassword: newPassword });
         this.authManager.clearAllSessions();
         res.json({ success: true, message: 'Password updated. Please sign in again.' });
+      }
+    );
+
+    // Toggle the password requirement. When login is currently enabled, a valid
+    // session and the current password are required to change it.
+    this.expressApp.post(
+      '/api/auth/require',
+      createLoginRateLimiter(),
+      (req: AuthenticatedRequest, res) => {
+        const config = this.configManager.getConfig();
+        const body = (req.body ?? {}) as {
+          requirePassword?: unknown;
+          currentPassword?: unknown;
+        };
+
+        if (typeof body.requirePassword !== 'boolean') {
+          res.status(400).json({ success: false, error: 'requirePassword must be a boolean' });
+          return;
+        }
+
+        if (config.WebUIPasswordRequired) {
+          const token = this.authManager.extractTokenFromHeader(req.headers.authorization);
+          if (!token || !this.authManager.validateToken(token).isValid) {
+            res.status(401).json({ success: false, error: 'Authentication required' });
+            return;
+          }
+
+          if (body.currentPassword !== config.WebUIPassword) {
+            res.status(401).json({ success: false, error: 'Current password is incorrect' });
+            return;
+          }
+        }
+
+        this.configManager.updateConfig({ WebUIPasswordRequired: body.requirePassword });
+        this.authManager.clearAllSessions();
+        res.json({
+          success: true,
+          message: body.requirePassword
+            ? 'Password login enabled. Please sign in again.'
+            : 'Password login disabled.',
+        });
       }
     );
   }

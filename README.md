@@ -254,7 +254,7 @@ http://<server-ip>:27400
 
 **Checking Your Version:** Click the info button in the top bar to open the About window. It shows the running version and links to the [Releases](https://github.com/Parallel-7/FlashForgeWebUI/releases) page, so you can see whether an update is available.
 
-**Default Login:** The default password is `changeme`. You should change this in the active config file (by default `data/config.json`, or the directory pointed to by `DATA_DIR`) or via the `--webui-password` flag.
+**Login:** Password login is enabled by default with `changeme`. Change it in **Settings → WebUI Password**, the active config file (default `data/config.json`, or the directory pointed to by `DATA_DIR`), or via `--webui-password`. You can also turn off **Require password to sign in** for a no-login local setup; only do that on a trusted LAN.
 
 **Remote Access / Port Forwarding:** Everything the WebUI needs - including live camera streams - is served over the single WebUI port (default `27400`). If you expose the WebUI outside your LAN, forward **only** that port. Camera video is tunneled through the authenticated WebUI server, so do **not** forward the internal go2rtc streaming port (`1984`); it has no authentication of its own and should never be reachable from outside your machine's network.
 
@@ -299,7 +299,7 @@ pnpm start
 | **WebUIEnabled** | `true` | Enable/disable the web interface |
 | **WebUIPort** | `27400` | Port for the web server (falls back to the next free port if taken) |
 | **WebUIPassword** | `changeme` | Login password (change this!) |
-| **WebUIPasswordRequired** | `true` | Require password to access |
+| **WebUIPasswordRequired** | `true` | Require password to access (toggle in Settings) |
 | **SpoolmanEnabled** | `false` | Enable Spoolman integration |
 | **SpoolmanServerUrl** | `""` | Your Spoolman server URL (e.g., `http://192.168.1.100:7912`) |
 | **SpoolmanUpdateMode** | `"weight"` | Report filament usage to Spoolman by `"weight"` or `"length"` |
