@@ -162,4 +162,42 @@ export function formatElapsedSeconds(seconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+// PLA at 1.75 mm: 1 m of filament is about 2.98 g (1.24 g/cm^3 density).
+const PLA_DENSITY_G_PER_CM3 = 1.24;
+const FILAMENT_DIAMETER_CM = 0.175;
+const FILAMENT_CROSS_SECTION_CM2 = Math.PI * (FILAMENT_DIAMETER_CM / 2) ** 2;
+
+/** Estimate PLA filament weight in kg from the used length in meters. */
+export function estimatePlaWeightKg(lengthMeters?: number): number | null {
+  if (
+    lengthMeters === undefined ||
+    !Number.isFinite(lengthMeters) ||
+    lengthMeters <= 0
+  ) {
+    return null;
+  }
+
+  const volumeCm3 = lengthMeters * 100 * FILAMENT_CROSS_SECTION_CM2;
+  return (volumeCm3 * PLA_DENSITY_G_PER_CM3) / 1000;
+}
+
+export function formatEstimatedPlaWeightKg(lengthMeters?: number): string {
+  const kg = estimatePlaWeightKg(lengthMeters);
+  if (kg === null) {
+    return '--';
+  }
+
+  return kg < 0.01 ? '<0.01 kg' : `${kg.toFixed(2)} kg`;
+}
+
+/** Format a duration in minutes as an approximate number of days. */
+export function formatPrintTimeDays(minutes?: number): string {
+  if (minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) {
+    return '--';
+  }
+
+  const days = minutes / 1440;
+  return days < 0.1 ? '<0.1 days' : `${days.toFixed(1)} days`;
+}
+
 

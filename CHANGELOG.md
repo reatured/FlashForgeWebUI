@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Derived job metrics.** Job Details now shows estimated PLA weight in kilograms (from filament length) and total print time in days (elapsed + remaining).
+
 ## [1.4.0-reatured.1] - 2026-12-01
 
 ### Added

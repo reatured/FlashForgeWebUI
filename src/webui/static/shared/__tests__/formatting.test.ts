@@ -9,7 +9,13 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { formatCompletionTime, isPrintAdvancing } from '../formatting';
+import {
+  estimatePlaWeightKg,
+  formatCompletionTime,
+  formatEstimatedPlaWeightKg,
+  formatPrintTimeDays,
+  isPrintAdvancing,
+} from '../formatting';
 
 describe('isPrintAdvancing', () => {
   it('is true only for the state that counts estimatedTime down', () => {
@@ -38,6 +44,37 @@ describe('isPrintAdvancing', () => {
   // Parity with the app-side copy in src/types/polling.ts is asserted in
   // src/types/__tests__/polling.test.ts - this bundle's tsconfig pins rootDir
   // to src/webui/static, so it cannot import across the boundary.
+});
+
+describe('estimatePlaWeightKg', () => {
+  it('converts PLA length in meters to kg', () => {
+    expect(estimatePlaWeightKg(100)).toBeCloseTo(0.298, 3);
+  });
+
+  it('returns null for invalid or zero lengths', () => {
+    expect(estimatePlaWeightKg(undefined)).toBeNull();
+    expect(estimatePlaWeightKg(0)).toBeNull();
+    expect(estimatePlaWeightKg(Number.NaN)).toBeNull();
+  });
+
+  it('formats the estimate for display', () => {
+    expect(formatEstimatedPlaWeightKg(100)).toBe('0.30 kg');
+    expect(formatEstimatedPlaWeightKg(1)).toBe('<0.01 kg');
+    expect(formatEstimatedPlaWeightKg(undefined)).toBe('--');
+  });
+});
+
+describe('formatPrintTimeDays', () => {
+  it('formats total print minutes as days', () => {
+    expect(formatPrintTimeDays(1440)).toBe('1.0 days');
+    expect(formatPrintTimeDays(720)).toBe('0.5 days');
+  });
+
+  it('uses a lower bound for short prints', () => {
+    expect(formatPrintTimeDays(60)).toBe('<0.1 days');
+    expect(formatPrintTimeDays(0)).toBe('--');
+    expect(formatPrintTimeDays(undefined)).toBe('--');
+  });
 });
 
 describe('formatCompletionTime', () => {
