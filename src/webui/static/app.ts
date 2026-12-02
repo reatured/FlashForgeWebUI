@@ -70,6 +70,10 @@ import { setupJobUpload } from './features/job-upload.js';
 import { refreshRebootButton, setupReboot } from './features/reboot.js';
 import { refreshSSHSettings, setupSSHSettings } from './features/ssh.js';
 import { setupPasswordSettings } from './features/password-settings.js';
+import {
+  handlePrinterStatusForNotifications,
+  setupPrintNotificationSettings,
+} from './features/print-notifications.js';
 import { initializeDiscovery } from './features/printer-discovery.js';
 import { loadSpoolmanConfig, setupSpoolmanHandlers } from './features/spoolman.js';
 import { $, hideElement, showElement } from './shared/dom.js';
@@ -477,6 +481,7 @@ onConnectionChange((connected) => {
 });
 
 onStatusUpdate((status) => {
+  handlePrinterStatusForNotifications(status, getCurrentContextId());
   updatePrinterStatus(status);
   void refreshIfsStationCard();
 });
@@ -532,6 +537,7 @@ async function initialize(): Promise<void> {
   setupAbout();
   setupSSHSettings();
   setupPasswordSettings();
+  setupPrintNotificationSettings();
   initializeDiscovery();
 
   // The SSH settings section reflects the ACTIVE printer; reload it whenever
