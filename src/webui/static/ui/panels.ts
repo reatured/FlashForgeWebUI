@@ -128,18 +128,6 @@ export function updatePrinterStatus(status: PrinterStatus | null): void {
       setTextContent('job-length', '--');
     }
 
-    setTextContent('job-estimated-weight', formatEstimatedPlaWeightKg(status.estimatedLength));
-
-    const elapsedMinutes =
-      status.elapsedTimeSeconds !== undefined
-        ? status.elapsedTimeSeconds / 60
-        : status.timeElapsed;
-    const totalMinutes =
-      status.timeRemaining !== undefined
-        ? (elapsedMinutes ?? 0) + status.timeRemaining
-        : elapsedMinutes;
-    setTextContent('job-total-days', formatPrintTimeDays(totalMinutes));
-
     updateModelPreview(status.thumbnailData);
   } else {
     setTextContent('current-job', 'No active job');
@@ -154,8 +142,6 @@ export function updatePrinterStatus(status: PrinterStatus | null): void {
     setTextContent('time-remaining', '—');
     setTextContent('job-weight', '--');
     setTextContent('job-length', '--');
-    setTextContent('job-estimated-weight', '--');
-    setTextContent('job-total-days', '--');
     updateModelPreview(null);
   }
 
@@ -614,4 +600,16 @@ function updatePrinterStateCard(status: PrinterStatus | null): void {
   } else {
     setTextContent('lifetime-filament', '--');
   }
+
+  setTextContent('printer-estimated-weight', formatEstimatedPlaWeightKg(status?.estimatedLength));
+
+  const elapsedMinutes =
+    status?.elapsedTimeSeconds !== undefined
+      ? status.elapsedTimeSeconds / 60
+      : status?.timeElapsed;
+  const totalMinutes =
+    status?.timeRemaining !== undefined
+      ? (elapsedMinutes ?? 0) + status.timeRemaining
+      : elapsedMinutes;
+  setTextContent('printer-total-days', formatPrintTimeDays(totalMinutes));
 }

@@ -4391,11 +4391,11 @@ body {
 }
 
 #printer-state-panel .panel-content {
-  gap: 6px;
+  gap: 2px;
 }
 
 #printer-state-panel .state-row {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .printer-files-modal {
