@@ -171,7 +171,7 @@ jobs:
           # flashforge-webui-macos-arm64.zip, matching the release notes.
           OUTPUT="${{ matrix.output }}"
           ZIP_NAME="${OUTPUT%.bin}.zip"
-          ditto -c -k --norsrc --noextattr "$OUTPUT" "dist/$ZIP_NAME"
+          ditto -c -k --norsrc --noextattr "dist/$OUTPUT" "dist/$ZIP_NAME"
 
       - name: Set artifact path
         id: artifact
